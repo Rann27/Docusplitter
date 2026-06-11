@@ -1,0 +1,197 @@
+import { create } from 'zustand';
+
+export type SplitMethod = 'n_parts' | 'markers' | 'style' | 'pages';
+export type StatusState = 'idle' | 'loading' | 'splitting' | 'saving' | 'done' | 'error';
+export type ToastType = 'success' | 'error' | 'info';
+
+export interface Toast {
+  id: string;
+  type: ToastType;
+  message: string;
+}
+
+export interface DocumentInfo {
+  type: string;
+  html: string;
+  styles: string[];
+  charCount: number;
+  wordCount: number;
+  fileName: string;
+  fileSize: string;
+  pageCount?: number;
+  pages?: string[];
+}
+
+export interface SplitPart {
+  index: number;
+  startChar: number;
+  endChar: number;
+  html: string;
+  headingText?: string;
+  startPage?: number;
+  endPage?: number;
+}
+
+export interface SplitResult {
+  parts: SplitPart[];
+  totalParts: number;
+}
+
+export interface AppState {
+  // Document
+  filePath: string | null;
+  document: DocumentInfo | null;
+
+  // Split
+  splitMethod: SplitMethod;
+  nParts: number;
+  marker: string;
+  selectedStyle: string;
+  scannedStyles: string[];
+  splitResult: SplitResult | null;
+  pdfSplitPoints: number[];
+
+  // Output
+  outputFormat: string;
+  outputPath: string;
+  outputPathIsAuto: boolean;
+  epubTxtAddBlankLine: boolean;
+  renameByHeading: boolean;
+
+  // UI
+  status: StatusState;
+  statusMessage: string;
+  progressCurrent: number;
+  progressTotal: number;
+  theme: 'light' | 'dark';
+  sidebarCollapsed: boolean;
+  toasts: Toast[];
+
+  // Actions
+  setFilePath: (path: string | null) => void;
+  setDocument: (doc: DocumentInfo | null) => void;
+  setSplitMethod: (method: SplitMethod) => void;
+  setNParts: (n: number) => void;
+  setMarker: (marker: string) => void;
+  setSelectedStyle: (style: string) => void;
+  setScannedStyles: (styles: string[]) => void;
+  setSplitResult: (result: SplitResult | null) => void;
+  setPdfSplitPoints: (points: number[]) => void;
+  togglePdfSplitPoint: (page: number) => void;
+  setOutputFormat: (format: string) => void;
+  setOutputPath: (path: string) => void;
+  setOutputPathAuto: (path: string) => void;
+  setEpubTxtAddBlankLine: (value: boolean) => void;
+  setRenameByHeading: (value: boolean) => void;
+  setStatus: (status: StatusState, message?: string) => void;
+  setProgress: (current: number, total: number) => void;
+  setTheme: (theme: 'light' | 'dark') => void;
+  toggleSidebar: () => void;
+  addToast: (type: ToastType, message: string) => void;
+  removeToast: (id: string) => void;
+  resetDocument: () => void;
+}
+
+let toastCounter = 0;
+let statusResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const useAppStore = create<AppState>((set) => ({
+  // Document
+  filePath: null,
+  document: null,
+
+  // Split
+  splitMethod: 'n_parts',
+  nParts: 5,
+  marker: '',
+  selectedStyle: '',
+  scannedStyles: [],
+  splitResult: null,
+  pdfSplitPoints: [],
+
+  // Output
+  outputFormat: 'same',
+  outputPath: '',
+  outputPathIsAuto: false,
+  epubTxtAddBlankLine: false,
+  renameByHeading: false,
+
+  // UI
+  status: 'idle',
+  statusMessage: '',
+  progressCurrent: 0,
+  progressTotal: 0,
+  theme: 'light',
+  sidebarCollapsed: false,
+  toasts: [],
+
+  // Actions
+  setFilePath: (path) => set({ filePath: path }),
+  setDocument: (doc) => set({ document: doc }),
+  setSplitMethod: (method) => set({ splitMethod: method }),
+  setNParts: (n) => set({ nParts: n }),
+  setMarker: (marker) => set({ marker }),
+  setSelectedStyle: (style) => set({ selectedStyle: style }),
+  setScannedStyles: (styles) => set({ scannedStyles: styles }),
+  setSplitResult: (result) => set({ splitResult: result }),
+  setPdfSplitPoints: (points) => set({ pdfSplitPoints: [...points].sort((a, b) => a - b) }),
+  togglePdfSplitPoint: (page) => set((state) => {
+    const exists = state.pdfSplitPoints.includes(page);
+    const next = exists
+      ? state.pdfSplitPoints.filter((p) => p !== page)
+      : [...state.pdfSplitPoints, page].sort((a, b) => a - b);
+    return { pdfSplitPoints: next };
+  }),
+  setOutputFormat: (format) => set({ outputFormat: format }),
+  setOutputPath: (path) => set({ outputPath: path, outputPathIsAuto: false }),
+  setOutputPathAuto: (path) => set({ outputPath: path, outputPathIsAuto: true }),
+  setEpubTxtAddBlankLine: (value) => set({ epubTxtAddBlankLine: value }),
+  setRenameByHeading: (value) => set({ renameByHeading: value }),
+  setStatus: (status, message = '') => {
+    if (statusResetTimer) {
+      clearTimeout(statusResetTimer);
+      statusResetTimer = null;
+    }
+
+    set({ status, statusMessage: message });
+
+    if (status === 'done') {
+      statusResetTimer = setTimeout(() => {
+        set({ status: 'idle', statusMessage: '' });
+        statusResetTimer = null;
+      }, 3000);
+    }
+  },
+  setProgress: (current, total) => set({ progressCurrent: current, progressTotal: total }),
+  setTheme: (theme) => set({ theme }),
+  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+  addToast: (type, message) => {
+    const id = `toast-${++toastCounter}`;
+    set((state) => ({ toasts: [...state.toasts, { id, type, message }] }));
+    setTimeout(() => {
+      set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
+    }, 3000);
+  },
+  removeToast: (id) => set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
+  resetDocument: () => set({
+    filePath: null,
+    document: null,
+    splitResult: null,
+    scannedStyles: [],
+    selectedStyle: '',
+    pdfSplitPoints: [],
+    splitMethod: 'n_parts',
+    nParts: 5,
+    marker: '',
+    outputFormat: 'same',
+    outputPath: '',
+    outputPathIsAuto: false,
+    epubTxtAddBlankLine: false,
+    renameByHeading: false,
+    status: 'idle',
+    statusMessage: '',
+    progressCurrent: 0,
+    progressTotal: 0,
+    toasts: [],
+  }),
+}));

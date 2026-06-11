@@ -1,0 +1,388 @@
+from pathlib import Path
+from typing import Dict, List, Any
+from docx import Document
+import html as html_module
+import warnings
+from core.media_helpers import (
+    build_epub_image_map,
+    docx_paragraph_to_html,
+    inline_epub_images_in_body,
+    iter_epub_content_documents,
+)
+from bs4 import XMLParsedAsHTMLWarning
+
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
+
+
+class DocumentSplitter:
+    """Splits documents using various methods."""
+    
+    def __init__(self):
+        pass
+    
+    def split_by_n(self, file_path: str, n: int) -> Dict[str, Any]:
+        path = Path(file_path)
+        ext = path.suffix.lower()
+        if ext == '.docx':
+            return self._split_docx_by_n(path, n)
+        elif ext == '.epub':
+            return self._split_epub_by_n(path, n)
+        elif ext == '.txt':
+            return self._split_txt_by_n(path, n)
+        else:
+            raise ValueError(f"Unsupported file format: {ext}")
+    
+    def split_by_markers(self, file_path: str, marker: str) -> Dict[str, Any]:
+        path = Path(file_path)
+        ext = path.suffix.lower()
+        if not marker:
+            raise ValueError("Marker string cannot be empty")
+        if ext == '.docx':
+            return self._split_docx_by_markers(path, marker)
+        elif ext == '.epub':
+            return self._split_epub_by_markers(path, marker)
+        elif ext == '.txt':
+            return self._split_txt_by_markers(path, marker)
+        else:
+            raise ValueError(f"Unsupported file format: {ext}")
+    
+    def split_by_pages(self, file_path: str, split_points: list) -> Dict[str, Any]:
+        """Split PDF by page split points. split_points: 1-based page numbers that start a new part."""
+        from pypdf import PdfReader
+        path = Path(file_path)
+        reader = PdfReader(str(path))
+        total_pages = len(reader.pages)
+
+        normalized = sorted(set(int(p) for p in split_points if 2 <= int(p) <= total_pages))
+        all_starts = [1] + normalized
+
+        parts = []
+        for i, start in enumerate(all_starts):
+            end = all_starts[i + 1] - 1 if i + 1 < len(all_starts) else total_pages
+            label = f'Pages {start}-{end}' if end > start else f'Page {start}'
+            parts.append({
+                'index': i + 1,
+                'startPage': start,
+                'endPage': end,
+                'startChar': 0,
+                'endChar': 0,
+                'html': '',
+                'headingText': label,
+                'content': (start - 1, end),  # 0-based start (inclusive), end (exclusive)
+            })
+
+        return {'parts': parts, 'totalParts': len(parts)}
+
+    def split_by_style(self, file_path: str, style_name: str) -> Dict[str, Any]:
+        path = Path(file_path)
+        ext = path.suffix.lower()
+        if not style_name:
+            raise ValueError("Style name cannot be empty")
+        if ext == '.docx':
+            return self._split_docx_by_style(path, style_name)
+        if ext == '.epub':
+            return self._split_epub_by_style(path, style_name)
+        raise ValueError("Style-based splitting is only available for DOCX and EPUB files")
+    
+    # ---- N Parts ----
+    
+    def _split_docx_by_n(self, path: Path, n: int) -> Dict[str, Any]:
+        doc = Document(path)
+        paragraphs = list(doc.paragraphs)
+        parts = self._split_list_by_n(paragraphs, n)
+        return {'parts': self._convert_docx_parts(parts, path.name), 'totalParts': len(parts)}
+    
+    def _split_epub_by_n(self, path: Path, n: int) -> Dict[str, Any]:
+        import ebooklib
+        from ebooklib import epub
+        book = epub.read_epub(path)
+        image_map = build_epub_image_map(book)
+        items = list(iter_epub_content_documents(book))
+        parts = self._split_list_by_n(items, n)
+        return {'parts': self._convert_epub_parts(parts, path.name, image_map), 'totalParts': len(parts)}
+    
+    def _split_txt_by_n(self, path: Path, n: int) -> Dict[str, Any]:
+        with open(path, 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+        parts = self._split_list_by_n(lines, n)
+        return {'parts': self._convert_txt_parts(parts, path.name), 'totalParts': len(parts)}
+    
+    # ---- Markers ----
+    
+    def _split_docx_by_markers(self, path: Path, marker: str) -> Dict[str, Any]:
+        doc = Document(path)
+        parts = []
+        current = []
+        for para in doc.paragraphs:
+            current.append(para)
+            if marker in para.text:
+                parts.append(current)
+                current = []
+        if current:
+            parts.append(current)
+        return {'parts': self._convert_docx_parts(parts, path.name), 'totalParts': len(parts)}
+    
+    def _split_epub_by_markers(self, path: Path, marker: str) -> Dict[str, Any]:
+        import ebooklib
+        from ebooklib import epub
+        from bs4 import BeautifulSoup
+        book = epub.read_epub(path)
+        image_map = build_epub_image_map(book)
+        parts = []
+        current = []
+        for item in iter_epub_content_documents(book):
+            soup = BeautifulSoup(item.get_content(), 'lxml')
+            text = soup.get_text()
+            current.append(item)
+            if marker in text:
+                parts.append(current)
+                current = []
+        if current:
+            parts.append(current)
+        return {'parts': self._convert_epub_parts(parts, path.name, image_map), 'totalParts': len(parts)}
+    
+    def _split_txt_by_markers(self, path: Path, marker: str) -> Dict[str, Any]:
+        with open(path, 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+        parts = []
+        current = []
+        for line in lines:
+            current.append(line)
+            if marker in line:
+                parts.append(current)
+                current = []
+        if current:
+            parts.append(current)
+        return {'parts': self._convert_txt_parts(parts, path.name), 'totalParts': len(parts)}
+    
+    # ---- Style ----
+    
+    def _split_docx_by_style(self, path: Path, style_name: str) -> Dict[str, Any]:
+        doc = Document(path)
+        parts = []
+        current = []
+        for para in doc.paragraphs:
+            if para.style.name == style_name and current:
+                parts.append(current)
+                current = []
+            current.append(para)
+        if current:
+            parts.append(current)
+        result_parts = self._convert_docx_parts(parts, path.name)
+        for i, part_group in enumerate(parts):
+            heading_para = next((p for p in part_group if p.style.name == style_name), part_group[0])
+            result_parts[i]['headingText'] = heading_para.text.strip()
+        return {'parts': result_parts, 'totalParts': len(result_parts)}
+
+    def _split_epub_by_style(self, path: Path, style_name: str) -> Dict[str, Any]:
+        import ebooklib
+        from ebooklib import epub
+
+        book = epub.read_epub(path)
+        image_map = build_epub_image_map(book)
+        blocks = self._extract_epub_blocks(path, image_map)
+        if not blocks:
+            raise ValueError("No content found in EPUB file")
+
+        style_found = any(style_name in block['styles'] for block in blocks)
+        if not style_found:
+            raise ValueError(f"Style not found in EPUB: {style_name}")
+
+        parts = []
+        current = []
+        for block in blocks:
+            if style_name in block['styles'] and current:
+                parts.append(current)
+                current = []
+            current.append(block)
+
+        if current:
+            parts.append(current)
+
+        result_parts = self._convert_epub_block_parts(parts, path.name)
+        for i, part_group in enumerate(parts):
+            heading_block = next((b for b in part_group if style_name in b['styles']), part_group[0])
+            result_parts[i]['headingText'] = heading_block['text'].strip()
+        return {'parts': result_parts, 'totalParts': len(result_parts)}
+    
+    # ---- Helpers ----
+    
+    def _split_list_by_n(self, items: List[Any], n: int) -> List[List[Any]]:
+        if n < 2:
+            raise ValueError("Number of parts must be at least 2")
+        if n > 999:
+            raise ValueError("Number of parts must be at most 999")
+
+        total = len(items)
+        size = total // n
+        remainder = total % n
+        parts = []
+        start = 0
+        for i in range(n):
+            extra = 1 if i < remainder else 0
+            end = start + size + extra
+            parts.append(items[start:end])
+            start = end
+        return parts
+    
+    def _convert_docx_parts(self, parts: List[List], filename: str) -> List[Dict]:
+        result = []
+        char_offset = 0
+        for i, part in enumerate(parts):
+            html_parts = []
+            char_count = 0
+            for para in part:
+                para_html, para_chars, _ = docx_paragraph_to_html(para)
+                html_parts.append(para_html)
+                char_count += para_chars
+            result.append({
+                'index': i + 1,
+                'startChar': char_offset,
+                'endChar': char_offset + char_count,
+                'html': '\n'.join(html_parts),
+                'content': part
+            })
+            char_offset += char_count
+        return result
+    
+    def _convert_epub_parts(self, parts: List[List], filename: str, image_map: Dict[str, Dict[str, Any]]) -> List[Dict]:
+        from bs4 import BeautifulSoup
+        result = []
+        char_offset = 0
+        for i, part in enumerate(parts):
+            html_parts = []
+            char_count = 0
+            for item in part:
+                soup = BeautifulSoup(item.get_content(), 'lxml')
+                body = soup.find('body')
+                if body:
+                    inline_epub_images_in_body(body, item.file_name, image_map)
+                    text_content = body.get_text(separator=' ', strip=True)
+                    char_count += len(text_content)
+                    for child in body.children:
+                        if getattr(child, 'name', None):
+                            if child.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div', 'section', 'article', 'blockquote', 'ul', 'ol', 'li']:
+                                html_parts.append(str(child))
+                            else:
+                                html_parts.append(str(child))
+                        else:
+                            text = str(child).strip()
+                            if text:
+                                html_parts.append(f'<p>{html_module.escape(text)}</p>')
+            result.append({
+                'index': i + 1,
+                'startChar': char_offset,
+                'endChar': char_offset + char_count,
+                'html': '\n'.join(html_parts),
+                'content': part
+            })
+            char_offset += char_count
+        return result
+
+    def _extract_epub_blocks(self, path: Path, image_map: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+        import ebooklib
+        from ebooklib import epub
+        from bs4 import BeautifulSoup
+
+        blocks: List[Dict[str, Any]] = []
+        text_block_tags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote'}
+        container_tags = {'div', 'section', 'article', 'ul', 'ol'}
+
+        def collect_blocks(node):
+            if not getattr(node, 'name', None):
+                text = str(node).strip()
+                if text:
+                    blocks.append({'html': f'<p>{html_module.escape(text)}</p>', 'text': text, 'styles': set()})
+                return
+
+            if node.name in text_block_tags:
+                text = node.get_text(separator=' ', strip=True)
+                styles = set()
+                if node.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']:
+                    styles.add(f"Heading {node.name[1]}")
+                for cls in node.get('class', []):
+                    cls_name = str(cls).strip()
+                    if cls_name:
+                        styles.add(f"Class: {cls_name}")
+
+                blocks.append({'html': str(node), 'text': text, 'styles': styles})
+                return
+
+            if node.name == 'img':
+                styles = set()
+                for cls in node.get('class', []):
+                    cls_name = str(cls).strip()
+                    if cls_name:
+                        styles.add(f"Class: {cls_name}")
+
+                blocks.append({'html': str(node), 'text': '', 'styles': styles})
+                return
+
+            if node.name in container_tags:
+                for child in node.children:
+                    collect_blocks(child)
+                return
+
+            for child in node.children:
+                collect_blocks(child)
+
+        book = epub.read_epub(path)
+        for item in iter_epub_content_documents(book):
+            soup = BeautifulSoup(item.get_content(), 'lxml')
+            body = soup.find('body')
+            if not body:
+                continue
+            inline_epub_images_in_body(body, item.file_name, image_map)
+
+            for child in body.children:
+                collect_blocks(child)
+
+        return blocks
+
+    def _convert_epub_block_parts(self, parts: List[List[Dict[str, Any]]], filename: str) -> List[Dict]:
+        result = []
+        char_offset = 0
+        for i, part in enumerate(parts):
+            html_parts = []
+            char_count = 0
+            for block in part:
+                html_parts.append(block['html'])
+                char_count += len(block['text'])
+
+            result.append({
+                'index': i + 1,
+                'startChar': char_offset,
+                'endChar': char_offset + char_count,
+                'html': '\n'.join(html_parts),
+                'content': part,
+            })
+            char_offset += char_count
+
+        return result
+    
+    def _convert_txt_parts(self, parts: List[List], filename: str) -> List[Dict]:
+        result = []
+        char_offset = 0
+        for i, part in enumerate(parts):
+            html_parts = []
+            char_count = 0
+            for line_num, line in enumerate(part):
+                text = line.rstrip('\n')
+                char_count += len(text)
+                if not text.strip():
+                    html_parts.append('<p class="empty-para"></p>')
+                else:
+                    safe_text = html_module.escape(text)
+                    html_parts.append(f'<p data-line="{line_num}">{safe_text}</p>')
+            result.append({
+                'index': i + 1,
+                'startChar': char_offset,
+                'endChar': char_offset + char_count,
+                'html': '\n'.join(html_parts),
+                'content': part
+            })
+            char_offset += char_count
+        return result
+
+
+splitter = DocumentSplitter()

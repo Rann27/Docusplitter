@@ -1,0 +1,220 @@
+import base64
+import html as html_module
+import mimetypes
+import posixpath
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import unquote, urlparse
+
+from docx.oxml.ns import qn
+
+
+def to_data_uri(content: bytes, mime_type: str) -> str:
+    encoded = base64.b64encode(content).decode('ascii')
+    return f"data:{mime_type};base64,{encoded}"
+
+
+def normalize_epub_path(path: str) -> str:
+    path = unquote(path or '').strip().replace('\\', '/')
+    return posixpath.normpath(path).lstrip('./')
+
+
+def resolve_epub_path(src: str, item_file_name: str) -> str:
+    src_path = normalize_epub_path(urlparse(src).path)
+    if not src_path:
+        return ''
+
+    if src_path.startswith('/'):
+        return src_path.lstrip('/')
+
+    base_dir = posixpath.dirname(normalize_epub_path(item_file_name))
+    return normalize_epub_path(posixpath.join(base_dir, src_path))
+
+
+def build_epub_image_map(book) -> Dict[str, Dict[str, Any]]:
+    image_map: Dict[str, Dict[str, Any]] = {}
+
+    for item in book.get_items():
+        media_type = getattr(item, 'media_type', None) or ''
+        file_name = getattr(item, 'file_name', '')
+
+        if not file_name:
+            continue
+        if not media_type.startswith('image/'):
+            continue
+
+        key = normalize_epub_path(file_name)
+        if not key:
+            continue
+
+        image_map[key] = {
+            'file_name': file_name,
+            'mime_type': media_type,
+            'content': item.get_content(),
+        }
+
+    return image_map
+
+
+def iter_epub_content_documents(book):
+    try:
+        import ebooklib
+    except Exception:
+        return []
+
+    documents = []
+    for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT):
+        is_chapter = getattr(item, 'is_chapter', None)
+        if callable(is_chapter) and not is_chapter():
+            continue
+        documents.append(item)
+
+    return documents
+
+
+def image_name_from_src(src: str, fallback: str = 'image') -> str:
+    parsed = urlparse(src or '')
+    path = unquote(parsed.path or '')
+    name = posixpath.basename(path)
+    return name or fallback
+
+
+def _inline_epub_image_reference(tag, attr_name: str, item_file_name: str, image_map: Dict[str, Dict[str, Any]]) -> None:
+    src = (tag.get(attr_name) or '').strip()
+    if not src:
+        return
+
+    if src.startswith('data:'):
+        if not tag.get('data-filename'):
+            name = image_name_from_src(tag.get('alt', '') or tag.get('aria-label', ''), fallback='image')
+            tag['data-filename'] = name
+            if tag.name == 'img' and not tag.get('alt'):
+                tag['alt'] = name
+        return
+
+    resolved = resolve_epub_path(src, item_file_name)
+    info = image_map.get(resolved) or image_map.get(normalize_epub_path(src))
+
+    if not info:
+        return
+
+    file_name = image_name_from_src(info['file_name'])
+    tag[attr_name] = to_data_uri(info['content'], info['mime_type'])
+    tag['data-filename'] = file_name
+    if tag.name == 'img' and not tag.get('alt'):
+        tag['alt'] = file_name
+
+
+def inline_epub_images_in_body(body, item_file_name: str, image_map: Dict[str, Dict[str, Any]]) -> None:
+    for img in body.find_all('img'):
+        _inline_epub_image_reference(img, 'src', item_file_name, image_map)
+
+    for image in body.find_all('image'):
+        for attr_name in ('href', 'xlink:href'):
+            if image.get(attr_name):
+                _inline_epub_image_reference(image, attr_name, item_file_name, image_map)
+                break
+
+    for svg in body.find_all('svg'):
+        if svg.get('data-filename'):
+            continue
+        svg['data-filename'] = image_name_from_src(item_file_name, fallback='inline.svg')
+
+
+def extract_docx_run_images(run, document_part) -> List[Dict[str, Any]]:
+    images: List[Dict[str, Any]] = []
+    blips = run._element.xpath('.//a:blip')
+
+    for blip in blips:
+        rel_id = blip.get(qn('r:embed'))
+        if not rel_id:
+            continue
+
+        image_part = document_part.related_parts.get(rel_id)
+        if image_part is None:
+            continue
+
+        part_name = str(image_part.partname)
+        image_name = Path(part_name).name or 'image'
+        mime_type = image_part.content_type or mimetypes.guess_type(image_name)[0] or 'image/png'
+        image_bytes = image_part.blob
+
+        images.append(
+            {
+                'name': image_name,
+                'mime_type': mime_type,
+                'bytes': image_bytes,
+                'data_uri': to_data_uri(image_bytes, mime_type),
+            }
+        )
+
+    return images
+
+
+def docx_paragraph_to_html(para) -> Tuple[str, int, int]:
+    style = para.style.name if para.style else 'Normal'
+    char_count = 0
+    word_count = 0
+    chunks: List[str] = []
+
+    for run in para.runs:
+        text = run.text or ''
+        char_count += len(text)
+        if text.strip():
+            word_count += len(text.split())
+            chunks.append(html_module.escape(text))
+
+        for image in extract_docx_run_images(run, para.part):
+            escaped_name = html_module.escape(image['name'])
+            chunks.append(
+                f'<img src="{image["data_uri"]}" alt="{escaped_name}" data-filename="{escaped_name}" />'
+            )
+
+    if not chunks:
+        return '<p class="empty-para"></p>', char_count, word_count
+
+    content = ''.join(chunks)
+
+    if style.startswith('Heading'):
+        parts = style.split()
+        level_token = parts[-1] if len(parts) > 1 else '1'
+        try:
+            level_num = int(level_token)
+            if not (1 <= level_num <= 6):
+                level_num = 1
+        except ValueError:
+            level_num = 1
+
+        return (
+            f'<h{level_num} data-style="{html_module.escape(style)}">{content}</h{level_num}>',
+            char_count,
+            word_count,
+        )
+
+    return f'<p data-style="{html_module.escape(style)}">{content}</p>', char_count, word_count
+
+
+def copy_run_formatting(src_run, dst_run) -> None:
+    dst_run.bold = src_run.bold
+    dst_run.italic = src_run.italic
+    dst_run.underline = src_run.underline
+    if src_run.font.strike is not None:
+        dst_run.font.strike = src_run.font.strike
+    if src_run.font.size:
+        dst_run.font.size = src_run.font.size
+    if src_run.font.name:
+        dst_run.font.name = src_run.font.name
+
+
+def decode_data_uri_image(data_uri: str) -> Optional[Tuple[bytes, str]]:
+    match = re.match(r'^data:(?P<mime>[^;]+);base64,(?P<data>.+)$', data_uri or '', re.DOTALL)
+    if not match:
+        return None
+
+    try:
+        data = base64.b64decode(match.group('data'))
+    except Exception:
+        return None
+
+    return data, match.group('mime')

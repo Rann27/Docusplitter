@@ -1,0 +1,1139 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700;900&family=Inter:wght@400;600;700&display=swap');
+
+/* ============================================
+   DESIGN-SPEC: CSS Custom Properties
+   ============================================ */
+
+:root {
+  /* Brand Colors (constant) */
+  --color-primary: #00F7FF;
+  --color-yellow: #FFEF33;
+  --color-red: #FF3C3C;
+  --color-green: #28E272;
+
+  /* Light Mode Colors */
+  --color-bg: #F8F3EA;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #F0F0F0;
+  --color-surface-3: #E8E4DC;
+  --color-border: #111111;
+  --color-text: #111111;
+  --color-text-muted: #666666;
+  --color-text-subtle: #999999;
+  --color-separator: #EEEEEE;
+
+  /* Topbar (light mode) */
+  --color-topbar: #111111;
+  --color-topbar-fg: #FFFFFF;
+
+  /* Shadows (light mode) */
+  --neo-shadow: 4px 4px 0px #111111;
+  --neo-shadow-lg: 6px 6px 0px #111111;
+
+  /* Part highlight colors */
+  --part-1: rgba(0, 247, 255, 0.15);
+  --part-2: rgba(255, 239, 51, 0.18);
+  --part-3: rgba(40, 226, 114, 0.18);
+  --part-4: rgba(255, 60, 60, 0.15);
+  --part-5: rgba(180, 100, 255, 0.18);
+  --part-6: rgba(255, 140, 0, 0.18);
+}
+
+[data-theme='dark'] {
+  /* Dark Mode Colors */
+  --color-bg: #1C1917;
+  --color-surface: #292524;
+  --color-surface-2: #3C3532;
+  --color-surface-3: #4A4540;
+  --color-border: #D6D3D1;
+  --color-text: #F5F0EB;
+  --color-text-muted: #A8A29E;
+  --color-text-subtle: #78716C;
+  --color-separator: #44403C;
+
+  /* Topbar (dark mode - still dark) */
+  --color-topbar: #141210;
+  --color-topbar-fg: #FFFFFF;
+
+  /* Shadows (dark mode - reduced opacity) */
+  --neo-shadow: 4px 4px 0px rgba(214, 211, 209, 0.35);
+  --neo-shadow-lg: 6px 6px 0px rgba(214, 211, 209, 0.35);
+}
+
+/* ============================================
+   Base Styles
+   ============================================ */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================
+   Typography
+   ============================================ */
+
+.neo-display {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 900;
+  font-size: 36px;
+  line-height: 1.1;
+}
+
+.neo-h1 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.neo-h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.neo-caption {
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+}
+
+/* ============================================
+   Component: Button
+   ============================================ */
+
+.neo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #111111;
+  background: var(--color-primary);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.neo-button:hover:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--color-border);
+}
+
+.neo-button:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.neo-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.neo-button.small {
+  padding: 6px 12px;
+  font-size: 11px;
+}
+
+.neo-button.full-width {
+  width: 100%;
+}
+
+.neo-button.success {
+  background: var(--color-green);
+}
+
+.neo-button.warning {
+  background: var(--color-yellow);
+}
+
+.neo-button.error {
+  background: var(--color-red);
+}
+
+/* ============================================
+   Component: Card
+   ============================================ */
+
+.neo-card {
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  overflow: hidden;
+  transition: box-shadow 0.2s ease;
+}
+
+.neo-card:hover {
+  box-shadow: var(--neo-shadow-lg);
+}
+
+.neo-card.with-accent {
+  border-top: none;
+}
+
+.neo-card-accent {
+  height: 6px;
+  background: var(--color-primary);
+  border-bottom: 2.5px solid var(--color-border);
+}
+
+.neo-card-content {
+  padding: 16px;
+}
+
+/* ============================================
+   Component: Input / Textarea / Select
+   ============================================ */
+
+.neo-input,
+.neo-textarea,
+.neo-select {
+  width: 100%;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: 0;
+  padding: 10px 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: var(--color-text);
+  outline: none;
+  transition: box-shadow 0.2s ease;
+}
+
+.neo-input:focus,
+.neo-textarea:focus,
+.neo-select:focus {
+  box-shadow: var(--neo-shadow);
+}
+
+.neo-input::placeholder,
+.neo-textarea::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.neo-textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.neo-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 40px;
+  cursor: pointer;
+}
+
+[data-theme='dark'] .neo-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23D6D3D1' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+/* ============================================
+   Component: Badge
+   ============================================ */
+
+.neo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border: 2.5px solid var(--color-border);
+  border-radius: 0;
+}
+
+.neo-badge.primary {
+  background: var(--color-primary);
+}
+
+.neo-badge.success {
+  background: var(--color-green);
+}
+
+.neo-badge.warning {
+  background: var(--color-yellow);
+}
+
+.neo-badge.error {
+  background: var(--color-red);
+}
+
+.neo-badge.muted {
+  background: var(--color-surface-2);
+}
+
+/* ============================================
+   Component: Modal
+   ============================================ */
+
+.neo-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease;
+}
+
+.neo-modal {
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow-lg);
+  border-radius: 0;
+  max-width: 500px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideUp 0.2s ease;
+}
+
+.neo-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 2.5px solid var(--color-border);
+}
+
+.neo-modal-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  text-transform: uppercase;
+}
+
+.neo-modal-body {
+  padding: 24px;
+}
+
+.neo-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 2.5px solid var(--color-border);
+}
+
+.neo-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--color-text);
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+.neo-modal-close:hover {
+  color: var(--color-primary);
+}
+
+/* ============================================
+   Component: Progress Bar
+   ============================================ */
+
+.neo-progress {
+  height: 24px;
+  background: var(--color-surface-2);
+  border: 2.5px solid var(--color-border);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.neo-progress-fill {
+  height: 100%;
+  background: var(--color-primary);
+  transition: width 0.3s ease;
+}
+
+/* ============================================
+   Component: Topbar
+   ============================================ */
+
+.neo-topbar {
+  background: var(--color-topbar);
+  border-bottom: 2.5px solid var(--color-border);
+  color: var(--color-topbar-fg);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  flex-shrink: 0;
+}
+
+.neo-topbar-logo {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 900;
+  font-size: 20px;
+  color: var(--color-primary);
+}
+
+/* ============================================
+   Component: Dropdown / Context Menu
+   ============================================ */
+
+.neo-dropdown {
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  overflow: hidden;
+  min-width: 200px;
+}
+
+.neo-dropdown-item {
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.neo-dropdown-item:hover {
+  background: var(--color-surface-2);
+}
+
+.neo-dropdown-divider {
+  height: 2.5px;
+  background: var(--color-border);
+  border: none;
+  margin: 0;
+}
+
+/* ============================================
+   Component: Skeleton
+   ============================================ */
+
+.neo-skeleton {
+  background: var(--color-surface-2);
+  border: 2.5px solid var(--color-border);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* ============================================
+   Custom Scrollbar
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-surface-2);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-text-subtle);
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* ============================================
+   Animations
+   ============================================ */
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideOut {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ============================================
+   Utility: Radio Button Group
+   ============================================ */
+
+.neo-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.neo-radio-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.neo-radio-option:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--color-border);
+}
+
+.neo-radio-option.active {
+  background: var(--color-primary);
+  color: #111111;
+}
+
+.neo-radio-option:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.neo-radio-indicator {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid var(--color-border);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.neo-radio-indicator::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: #111111;
+  border-radius: 50%;
+  display: none;
+}
+
+.neo-radio-option.active .neo-radio-indicator::after {
+  display: block;
+}
+
+/* ============================================
+   Utility: Drop Zone
+   ============================================ */
+
+.neo-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 24px;
+  background: var(--color-surface);
+  border: 2.5px dashed var(--color-border);
+  border-radius: 0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.neo-drop-zone:hover,
+.neo-drop-zone.drag-over {
+  border-style: solid;
+  border-color: var(--color-primary);
+  background: var(--color-surface-2);
+}
+
+.neo-drop-zone-icon {
+  font-size: 32px;
+  color: var(--color-text-muted);
+}
+
+.neo-drop-zone-text {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-text);
+  text-transform: uppercase;
+}
+
+.neo-drop-zone-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* ============================================
+   Toast Notifications
+   ============================================ */
+
+.neo-toast-container {
+  position: fixed;
+  bottom: 60px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 999;
+  pointer-events: none;
+}
+
+.neo-toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  min-width: 280px;
+  pointer-events: auto;
+  animation: slideIn 0.3s ease;
+}
+
+.neo-toast.closing {
+  animation: slideOut 0.3s ease forwards;
+}
+
+.neo-toast.success {
+  border-left: 6px solid var(--color-green);
+}
+
+.neo-toast.error {
+  border-left: 6px solid var(--color-red);
+}
+
+.neo-toast.info {
+  border-left: 6px solid var(--color-primary);
+}
+
+.neo-toast-icon {
+  flex-shrink: 0;
+}
+
+.neo-toast-message {
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+/* ============================================
+   Part Legend
+   ============================================ */
+
+.part-legend {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  margin-bottom: 16px;
+}
+
+.part-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--color-surface-2);
+  border: 2px solid var(--color-border);
+  border-radius: 0;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  transition: all 0.1s ease;
+}
+
+.part-legend-item:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--color-border);
+}
+
+.part-legend-item:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.part-legend-color {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+/* ============================================
+   Status Bar
+   ============================================ */
+
+.neo-status-bar {
+  height: 40px;
+  background: var(--color-surface);
+  border-top: 2.5px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.neo-status-bar-left,
+.neo-status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.neo-status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.neo-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.neo-status-dot.idle {
+  background: var(--color-text-muted);
+}
+
+.neo-status-dot.loading,
+.neo-status-dot.splitting,
+.neo-status-dot.saving {
+  background: var(--color-yellow);
+  animation: pulse 1s infinite;
+}
+
+.neo-status-dot.done {
+  background: var(--color-green);
+}
+
+.neo-status-dot.error {
+  background: var(--color-red);
+}
+
+.neo-status-info {
+  color: var(--color-text-muted);
+}
+
+.neo-status-version {
+  color: var(--color-text-subtle);
+}
+
+/* ============================================
+   Preview Content
+   ============================================ */
+
+.preview-container {
+  padding: 20px;
+  overflow-y: auto;
+  height: 100%;
+}
+
+.preview-content {
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  border-radius: 0;
+  padding: 24px;
+  min-height: 200px;
+}
+
+.preview-content h1,
+.preview-content h2,
+.preview-content h3,
+.preview-content h4,
+.preview-content h5,
+.preview-content h6 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  margin: 16px 0 8px 0;
+  color: var(--color-text);
+}
+
+.preview-content p {
+  margin: 8px 0;
+  line-height: 1.6;
+}
+
+.preview-content pre {
+  font-family: 'Courier New', monospace;
+  background: var(--color-surface-2);
+  border: 2px solid var(--color-border);
+  padding: 16px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.preview-content .empty-para {
+  height: 16px;
+}
+
+.preview-content img,
+.part-highlight img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px 0;
+}
+
+.part-highlight {
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 0;
+  position: relative;
+}
+
+.part-highlight.part-1 { background: var(--part-1); }
+.part-highlight.part-2 { background: var(--part-2); }
+.part-highlight.part-3 { background: var(--part-3); }
+.part-highlight.part-4 { background: var(--part-4); }
+.part-highlight.part-5 { background: var(--part-5); }
+.part-highlight.part-6 { background: var(--part-6); }
+
+.part-label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+  position: absolute;
+  left: 0;
+  top: -8px;
+  padding: 2px 6px;
+  background: var(--color-primary);
+  color: #111111;
+  border: 2px solid var(--color-border);
+}
+
+/* ============================================
+   Empty State
+   ============================================ */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 60px 24px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.empty-state-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--color-text);
+  text-transform: uppercase;
+}
+
+.empty-state-description {
+  font-size: 14px;
+}
+
+/* ============================================
+   Panel Layout
+   ============================================ */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 12px 16px;
+  border-bottom: 2.5px solid var(--color-border);
+  background: var(--color-surface-2);
+  flex-shrink: 0;
+}
+
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.panel-footer {
+  padding: 12px 16px;
+  border-top: 2.5px solid var(--color-border);
+  background: var(--color-surface-2);
+  flex-shrink: 0;
+}
+
+/* ============================================
+   App Layout
+   ============================================ */
+
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+.app-sidebar {
+  width: 320px;
+  flex-shrink: 0;
+  border-right: 2.5px solid var(--color-border);
+  background: var(--color-bg);
+  overflow-y: auto;
+  transition: width 0.3s ease, margin-left 0.3s ease;
+}
+
+.app-sidebar.collapsed {
+  width: 0;
+  margin-left: 0;
+  overflow: hidden;
+}
+
+.app-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-content-main {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--color-bg);
+}
+
+.app-bottom-panel {
+  height: 140px;
+  border-top: 2.5px solid var(--color-border);
+  background: var(--color-surface);
+  flex-shrink: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.sidebar-toggle {
+  position: absolute;
+  left: 320px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 48px;
+  background: var(--color-primary);
+  border: 2.5px solid var(--color-border);
+  border-radius: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #111111;
+  z-index: 10;
+  transition: left 0.3s ease;
+}
+
+.sidebar-toggle:hover {
+  transform: translate(calc(-50% + 2px), -50%);
+  box-shadow: 2px 2px 0px var(--color-border);
+}
+
+.sidebar-toggle:active {
+  transform: translate(calc(-50% + 4px), -50%);
+  box-shadow: none;
+}
+
+.app-main.sidebar-collapsed .sidebar-toggle {
+  left: 0;
+}
+
+/* ============================================
+   PDF Page Viewer
+   ============================================ */
+
+.pdf-pages-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px;
+}
+
+.pdf-page-wrapper {
+  position: relative;
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  cursor: pointer;
+  user-select: none;
+  transition: box-shadow 0.1s ease;
+}
+
+.pdf-page-wrapper:hover {
+  box-shadow: var(--neo-shadow-lg);
+}
+
+.pdf-page-wrapper.page-one {
+  cursor: default;
+}
+
+.pdf-page-wrapper.is-split-point {
+  border-top: 5px solid var(--color-primary);
+}
+
+.pdf-page-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.pdf-page-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pdf-page-overlay.part-1 { background: var(--part-1); }
+.pdf-page-overlay.part-2 { background: var(--part-2); }
+.pdf-page-overlay.part-3 { background: var(--part-3); }
+.pdf-page-overlay.part-4 { background: var(--part-4); }
+.pdf-page-overlay.part-5 { background: var(--part-5); }
+.pdf-page-overlay.part-6 { background: var(--part-6); }
+
+.pdf-page-part-label {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  color: #111111;
+  border: 2px solid var(--color-border);
+  border-left: none;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pdf-page-number {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  padding: 2px 6px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pdf-page-hover-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.pdf-page-wrapper:not(.page-one):hover .pdf-page-hover-hint {
+  opacity: 1;
+}
+
+.pdf-page-hover-hint-text {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  background: var(--color-surface);
+  border: 2.5px solid var(--color-border);
+  box-shadow: var(--neo-shadow);
+  padding: 6px 14px;
+  color: var(--color-text);
+}
