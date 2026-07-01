@@ -6,6 +6,7 @@ import warnings
 from core.media_helpers import (
     build_epub_image_map,
     docx_paragraph_to_html,
+    extract_epub_blocks,
     inline_epub_images_in_body,
     iter_epub_content_documents,
 )
@@ -72,6 +73,36 @@ class DocumentSplitter:
             })
 
         return {'parts': parts, 'totalParts': len(parts)}
+
+    def split_by_paragraphs(self, file_path: str, split_indices: list) -> Dict[str, Any]:
+        """Split EPUB by paragraph/block index (search-based). split_indices: 1-based block indices that start a new part."""
+        path = Path(file_path)
+        if path.suffix.lower() != '.epub':
+            raise ValueError("Paragraph-based splitting is only available for EPUB files")
+
+        import ebooklib
+        from ebooklib import epub
+        book = epub.read_epub(path)
+        image_map = build_epub_image_map(book)
+        blocks = self._extract_epub_blocks(path, image_map)
+        if not blocks:
+            raise ValueError("No content found in EPUB file")
+
+        total = len(blocks)
+        normalized = sorted(set(int(i) for i in split_indices if 2 <= int(i) <= total))
+        all_starts = [1] + normalized
+
+        parts_blocks = []
+        for i, start in enumerate(all_starts):
+            end = all_starts[i + 1] if i + 1 < len(all_starts) else total + 1
+            parts_blocks.append(blocks[start - 1:end - 1])
+
+        result_parts = self._convert_epub_block_parts(parts_blocks, path.name)
+        for i, block_group in enumerate(parts_blocks):
+            heading_text = next((b['text'] for b in block_group if b['text'].strip()), '')
+            result_parts[i]['headingText'] = heading_text.strip()
+
+        return {'parts': result_parts, 'totalParts': len(result_parts)}
 
     def split_by_style(self, file_path: str, style_name: str) -> Dict[str, Any]:
         path = Path(file_path)
@@ -282,62 +313,8 @@ class DocumentSplitter:
     def _extract_epub_blocks(self, path: Path, image_map: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
         import ebooklib
         from ebooklib import epub
-        from bs4 import BeautifulSoup
-
-        blocks: List[Dict[str, Any]] = []
-        text_block_tags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote'}
-        container_tags = {'div', 'section', 'article', 'ul', 'ol'}
-
-        def collect_blocks(node):
-            if not getattr(node, 'name', None):
-                text = str(node).strip()
-                if text:
-                    blocks.append({'html': f'<p>{html_module.escape(text)}</p>', 'text': text, 'styles': set()})
-                return
-
-            if node.name in text_block_tags:
-                text = node.get_text(separator=' ', strip=True)
-                styles = set()
-                if node.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']:
-                    styles.add(f"Heading {node.name[1]}")
-                for cls in node.get('class', []):
-                    cls_name = str(cls).strip()
-                    if cls_name:
-                        styles.add(f"Class: {cls_name}")
-
-                blocks.append({'html': str(node), 'text': text, 'styles': styles})
-                return
-
-            if node.name == 'img':
-                styles = set()
-                for cls in node.get('class', []):
-                    cls_name = str(cls).strip()
-                    if cls_name:
-                        styles.add(f"Class: {cls_name}")
-
-                blocks.append({'html': str(node), 'text': '', 'styles': styles})
-                return
-
-            if node.name in container_tags:
-                for child in node.children:
-                    collect_blocks(child)
-                return
-
-            for child in node.children:
-                collect_blocks(child)
-
         book = epub.read_epub(path)
-        for item in iter_epub_content_documents(book):
-            soup = BeautifulSoup(item.get_content(), 'lxml')
-            body = soup.find('body')
-            if not body:
-                continue
-            inline_epub_images_in_body(body, item.file_name, image_map)
-
-            for child in body.children:
-                collect_blocks(child)
-
-        return blocks
+        return extract_epub_blocks(book, image_map)
 
     def _convert_epub_block_parts(self, parts: List[List[Dict[str, Any]]], filename: str) -> List[Dict]:
         result = []

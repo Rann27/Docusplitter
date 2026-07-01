@@ -11,6 +11,7 @@ import html as html_module
 from core.media_helpers import (
     build_epub_image_map,
     docx_paragraph_to_html,
+    extract_epub_blocks,
     inline_epub_images_in_body,
     iter_epub_content_documents,
 )
@@ -105,6 +106,9 @@ class DocumentLoader:
                         if text:
                             html_parts.append(f'<p>{html_module.escape(text)}</p>')
         
+        blocks = extract_epub_blocks(book, image_map)
+        paragraphs = [{'index': i + 1, 'text': b['text']} for i, b in enumerate(blocks)]
+
         return {
             'type': 'epub',
             'html': '\n'.join(html_parts),
@@ -112,7 +116,8 @@ class DocumentLoader:
             'charCount': char_count,
             'wordCount': word_count,
             'fileName': path.name,
-            'fileSize': self._format_size(path.stat().st_size)
+            'fileSize': self._format_size(path.stat().st_size),
+            'paragraphs': paragraphs,
         }
     
     def _load_txt(self, path: Path) -> Dict:

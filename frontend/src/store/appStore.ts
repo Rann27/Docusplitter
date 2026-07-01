@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type SplitMethod = 'n_parts' | 'markers' | 'style' | 'pages';
+export type SplitMethod = 'n_parts' | 'markers' | 'style' | 'pages' | 'paragraphs';
 export type StatusState = 'idle' | 'loading' | 'splitting' | 'saving' | 'done' | 'error';
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -20,6 +20,7 @@ export interface DocumentInfo {
   fileSize: string;
   pageCount?: number;
   pages?: string[];
+  paragraphs?: { index: number; text: string }[];
 }
 
 export interface SplitPart {
@@ -50,6 +51,8 @@ export interface AppState {
   scannedStyles: string[];
   splitResult: SplitResult | null;
   pdfSplitPoints: number[];
+  epubSearchQuery: string;
+  epubSplitPoints: number[];
 
   // Output
   outputFormat: string;
@@ -78,6 +81,9 @@ export interface AppState {
   setSplitResult: (result: SplitResult | null) => void;
   setPdfSplitPoints: (points: number[]) => void;
   togglePdfSplitPoint: (page: number) => void;
+  setEpubSearchQuery: (query: string) => void;
+  setEpubSplitPoints: (points: number[]) => void;
+  toggleEpubSplitPoint: (index: number) => void;
   setOutputFormat: (format: string) => void;
   setOutputPath: (path: string) => void;
   setOutputPathAuto: (path: string) => void;
@@ -108,6 +114,8 @@ export const useAppStore = create<AppState>((set) => ({
   scannedStyles: [],
   splitResult: null,
   pdfSplitPoints: [],
+  epubSearchQuery: '',
+  epubSplitPoints: [],
 
   // Output
   outputFormat: 'same',
@@ -141,6 +149,15 @@ export const useAppStore = create<AppState>((set) => ({
       ? state.pdfSplitPoints.filter((p) => p !== page)
       : [...state.pdfSplitPoints, page].sort((a, b) => a - b);
     return { pdfSplitPoints: next };
+  }),
+  setEpubSearchQuery: (query) => set({ epubSearchQuery: query }),
+  setEpubSplitPoints: (points) => set({ epubSplitPoints: [...points].sort((a, b) => a - b) }),
+  toggleEpubSplitPoint: (index) => set((state) => {
+    const exists = state.epubSplitPoints.includes(index);
+    const next = exists
+      ? state.epubSplitPoints.filter((p) => p !== index)
+      : [...state.epubSplitPoints, index].sort((a, b) => a - b);
+    return { epubSplitPoints: next };
   }),
   setOutputFormat: (format) => set({ outputFormat: format }),
   setOutputPath: (path) => set({ outputPath: path, outputPathIsAuto: false }),
@@ -180,6 +197,8 @@ export const useAppStore = create<AppState>((set) => ({
     scannedStyles: [],
     selectedStyle: '',
     pdfSplitPoints: [],
+    epubSearchQuery: '',
+    epubSplitPoints: [],
     splitMethod: 'n_parts',
     nParts: 5,
     marker: '',

@@ -60,6 +60,8 @@ class DocumentExporter:
                 result = splitter.split_by_style(file_path, params['style'])
             elif method == 'pages':
                 result = splitter.split_by_pages(file_path, params.get('splitPoints', []))
+            elif method == 'paragraphs':
+                result = splitter.split_by_paragraphs(file_path, params.get('splitPoints', []))
             else:
                 return {
                     'success': False,

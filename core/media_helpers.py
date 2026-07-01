@@ -122,6 +122,65 @@ def inline_epub_images_in_body(body, item_file_name: str, image_map: Dict[str, D
         svg['data-filename'] = image_name_from_src(item_file_name, fallback='inline.svg')
 
 
+def extract_epub_blocks(book, image_map: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Flatten an EPUB book into an ordered list of paragraph/heading/image blocks."""
+    from bs4 import BeautifulSoup
+
+    blocks: List[Dict[str, Any]] = []
+    text_block_tags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote'}
+    container_tags = {'div', 'section', 'article', 'ul', 'ol'}
+
+    def collect_blocks(node):
+        if not getattr(node, 'name', None):
+            text = str(node).strip()
+            if text:
+                blocks.append({'html': f'<p>{html_module.escape(text)}</p>', 'text': text, 'styles': set()})
+            return
+
+        if node.name in text_block_tags:
+            text = node.get_text(separator=' ', strip=True)
+            styles = set()
+            if node.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']:
+                styles.add(f"Heading {node.name[1]}")
+            for cls in node.get('class', []):
+                cls_name = str(cls).strip()
+                if cls_name:
+                    styles.add(f"Class: {cls_name}")
+
+            blocks.append({'html': str(node), 'text': text, 'styles': styles})
+            return
+
+        if node.name == 'img':
+            styles = set()
+            for cls in node.get('class', []):
+                cls_name = str(cls).strip()
+                if cls_name:
+                    styles.add(f"Class: {cls_name}")
+
+            blocks.append({'html': str(node), 'text': '', 'styles': styles})
+            return
+
+        if node.name in container_tags:
+            for child in node.children:
+                collect_blocks(child)
+            return
+
+        for child in node.children:
+            collect_blocks(child)
+
+    for item in iter_epub_content_documents(book):
+        soup = BeautifulSoup(item.get_content(), 'lxml')
+        body = soup.find('body')
+        if not body:
+            continue
+        inline_epub_images_in_body(body, item.file_name, image_map)
+
+        for child in body.children:
+            collect_blocks(child)
+
+    return blocks
+
+
 def extract_docx_run_images(run, document_part) -> List[Dict[str, Any]]:
     images: List[Dict[str, Any]] = []
     blips = run._element.xpath('.//a:blip')

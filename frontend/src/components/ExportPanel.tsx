@@ -14,6 +14,7 @@ export default function ExportPanel() {
     marker,
     selectedStyle,
     pdfSplitPoints,
+    epubSplitPoints,
     outputFormat,
     outputPath,
     outputPathIsAuto,
@@ -32,7 +33,7 @@ export default function ExportPanel() {
   const { saveSplit, openFolderDialog, updateConfig } = usePyWebView();
   const isLoading = status === 'loading' || status === 'splitting' || status === 'saving';
   const isEpubToTxt = document?.type === 'epub' && outputFormat === 'txt';
-  const showRenameByHeading = splitMethod === 'style' && (document?.type === 'docx' || document?.type === 'epub');
+  const showRenameByHeading = (splitMethod === 'style' || splitMethod === 'paragraphs') && (document?.type === 'docx' || document?.type === 'epub');
   const [folderDragOver, setFolderDragOver] = useState(false);
 
   // Update auto path when output format changes
@@ -81,6 +82,7 @@ export default function ExportPanel() {
       else if (splitMethod === 'markers') params.marker = marker;
       else if (splitMethod === 'style') params.style = selectedStyle;
       else if (splitMethod === 'pages') params.splitPoints = pdfSplitPoints;
+      else if (splitMethod === 'paragraphs') params.splitPoints = epubSplitPoints;
       params.epubTxtAddBlankLine = epubTxtAddBlankLine;
       params.renameByHeading = renameByHeading;
 
@@ -97,7 +99,7 @@ export default function ExportPanel() {
       setStatus('error', 'EXPORT FAILED');
       addToast('error', 'EXPORT FAILED');
     }
-  }, [filePath, splitResult, splitMethod, nParts, marker, selectedStyle, pdfSplitPoints, outputFormat, outputPath, saveSplit, setStatus, addToast, epubTxtAddBlankLine, renameByHeading]);
+  }, [filePath, splitResult, splitMethod, nParts, marker, selectedStyle, pdfSplitPoints, epubSplitPoints, outputFormat, outputPath, saveSplit, setStatus, addToast, epubTxtAddBlankLine, renameByHeading]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
