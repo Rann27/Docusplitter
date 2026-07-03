@@ -78,14 +78,24 @@ class DocumentExporter:
 
             epub_txt_add_blank_line = bool(params.get('epubTxtAddBlankLine', False))
             rename_by_heading = bool(params.get('renameByHeading', False))
+            add_prefix_number = bool(params.get('addPrefixNumber', False))
 
             files: List[str] = []
             base_name = original_path.stem
+            total_parts = len(result['parts'])
+            pad_width = len(str(total_parts))
 
             for part in result['parts']:
                 if rename_by_heading and part.get('headingText'):
                     safe_name = self._sanitize_filename(part['headingText'])
-                    part_filename = f"{safe_name}.{output_format}" if safe_name else f"{base_name}_part{part['index']}.{output_format}"
+                    if safe_name:
+                        if add_prefix_number:
+                            prefix = str(part['index']).zfill(pad_width)
+                            part_filename = f"{prefix}_{safe_name}.{output_format}"
+                        else:
+                            part_filename = f"{safe_name}.{output_format}"
+                    else:
+                        part_filename = f"{base_name}_part{part['index']}.{output_format}"
                 else:
                     part_filename = f"{base_name}_part{part['index']}.{output_format}"
                 part_path = output_dir / part_filename

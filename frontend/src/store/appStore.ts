@@ -60,6 +60,7 @@ export interface AppState {
   outputPathIsAuto: boolean;
   epubTxtAddBlankLine: boolean;
   renameByHeading: boolean;
+  addPrefixNumber: boolean;
 
   // UI
   status: StatusState;
@@ -89,6 +90,7 @@ export interface AppState {
   setOutputPathAuto: (path: string) => void;
   setEpubTxtAddBlankLine: (value: boolean) => void;
   setRenameByHeading: (value: boolean) => void;
+  setAddPrefixNumber: (value: boolean) => void;
   setStatus: (status: StatusState, message?: string) => void;
   setProgress: (current: number, total: number) => void;
   setTheme: (theme: 'light' | 'dark') => void;
@@ -123,6 +125,7 @@ export const useAppStore = create<AppState>((set) => ({
   outputPathIsAuto: false,
   epubTxtAddBlankLine: false,
   renameByHeading: false,
+  addPrefixNumber: false,
 
   // UI
   status: 'idle',
@@ -164,6 +167,7 @@ export const useAppStore = create<AppState>((set) => ({
   setOutputPathAuto: (path) => set({ outputPath: path, outputPathIsAuto: true }),
   setEpubTxtAddBlankLine: (value) => set({ epubTxtAddBlankLine: value }),
   setRenameByHeading: (value) => set({ renameByHeading: value }),
+  setAddPrefixNumber: (value) => set({ addPrefixNumber: value }),
   setStatus: (status, message = '') => {
     if (statusResetTimer) {
       clearTimeout(statusResetTimer);
@@ -207,6 +211,7 @@ export const useAppStore = create<AppState>((set) => ({
     outputPathIsAuto: false,
     epubTxtAddBlankLine: false,
     renameByHeading: false,
+    addPrefixNumber: false,
     status: 'idle',
     statusMessage: '',
     progressCurrent: 0,

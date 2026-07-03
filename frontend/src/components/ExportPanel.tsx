@@ -20,11 +20,13 @@ export default function ExportPanel() {
     outputPathIsAuto,
     epubTxtAddBlankLine,
     renameByHeading,
+    addPrefixNumber,
     setOutputFormat,
     setOutputPath,
     setOutputPathAuto,
     setEpubTxtAddBlankLine,
     setRenameByHeading,
+    setAddPrefixNumber,
     setStatus,
     addToast,
     status,
@@ -85,6 +87,7 @@ export default function ExportPanel() {
       else if (splitMethod === 'paragraphs') params.splitPoints = epubSplitPoints;
       params.epubTxtAddBlankLine = epubTxtAddBlankLine;
       params.renameByHeading = renameByHeading;
+      params.addPrefixNumber = renameByHeading && addPrefixNumber;
 
       const result = await saveSplit(filePath, splitMethod, params, outputFormat, outputPath);
 
@@ -99,7 +102,7 @@ export default function ExportPanel() {
       setStatus('error', 'EXPORT FAILED');
       addToast('error', 'EXPORT FAILED');
     }
-  }, [filePath, splitResult, splitMethod, nParts, marker, selectedStyle, pdfSplitPoints, epubSplitPoints, outputFormat, outputPath, saveSplit, setStatus, addToast, epubTxtAddBlankLine, renameByHeading]);
+  }, [filePath, splitResult, splitMethod, nParts, marker, selectedStyle, pdfSplitPoints, epubSplitPoints, outputFormat, outputPath, saveSplit, setStatus, addToast, epubTxtAddBlankLine, renameByHeading, addPrefixNumber]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -193,6 +196,25 @@ export default function ExportPanel() {
             />
             RENAME BY HEADING
           </label>
+
+          {renameByHeading && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', textTransform: 'uppercase', fontWeight: 700, paddingLeft: '4px' }}>
+              <input
+                type="checkbox"
+                checked={addPrefixNumber}
+                onChange={(e) => setAddPrefixNumber(e.target.checked)}
+                disabled={isLoading}
+                style={{ width: '16px', height: '16px', accentColor: 'var(--color-primary)' }}
+              />
+              ADD PREFIX NUMBER
+            </label>
+          )}
+          {renameByHeading && (
+            <div style={{ fontSize: '10px', color: 'var(--color-text-subtle)', textTransform: 'uppercase', paddingLeft: '4px', lineHeight: 1.5 }}>
+              MENAMBAHKAN NOMOR URUT DI DEPAN NAMA FILE (01_, 02_, DST)
+              AGAR URUTAN FILE SESUAI DOKUMEN ASLI, BUKAN URUTAN ABJAD.
+            </div>
+          )}
         </div>
       )}
 
