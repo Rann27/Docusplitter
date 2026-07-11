@@ -222,7 +222,16 @@ def docx_paragraph_to_html(para) -> Tuple[str, int, int]:
         char_count += len(text)
         if text.strip():
             word_count += len(text.split())
-            chunks.append(html_module.escape(text))
+            escaped = html_module.escape(text)
+            if run.bold:
+                escaped = f'<strong>{escaped}</strong>'
+            if run.italic:
+                escaped = f'<em>{escaped}</em>'
+            if run.underline:
+                escaped = f'<u>{escaped}</u>'
+            if run.font.strike:
+                escaped = f'<s>{escaped}</s>'
+            chunks.append(escaped)
 
         for image in extract_docx_run_images(run, para.part):
             escaped_name = html_module.escape(image['name'])

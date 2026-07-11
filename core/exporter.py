@@ -111,6 +111,8 @@ class DocumentExporter:
                         part_path,
                         epub_txt_add_blank_line=epub_txt_add_blank_line,
                     )
+                elif output_format == 'md':
+                    self._export_part_md(part, original_path, part_path)
                 elif output_format == 'pdf':
                     self._export_part_pdf(part, original_path, part_path)
                 else:
@@ -703,6 +705,116 @@ class DocumentExporter:
             nested = self._inline_text_with_placeholders(child)
             if nested:
                 parts.append(nested)
+
+        return ' '.join(part for part in parts if part).strip()
+
+    def _export_part_md(self, part: Dict, original_path: Path, output_path: Path):
+        """Export part to Markdown format, preserving headings and inline formatting."""
+        html_fragment = part.get('html', '')
+        lines = self._html_to_md_lines(html_fragment)
+
+        if not lines:
+            lines = self._fallback_txt_lines(part)
+
+        content = '\n\n'.join(lines)
+        with open(output_path, 'w', encoding='utf-8') as f:
+            f.write(content)
+
+    def _html_to_md_lines(self, html_fragment: str) -> List[str]:
+        if not html_fragment.strip():
+            return []
+
+        soup = BeautifulSoup(f'<body>{html_fragment}</body>', 'lxml')
+        body = soup.find('body')
+        if not body:
+            return []
+
+        lines: List[str] = []
+        for child in body.children:
+            self._collect_md_lines(child, lines)
+
+        return [line for line in (line.strip() for line in lines) if line]
+
+    def _collect_md_lines(self, node, lines: List[str]):
+        block_tags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote'}
+        container_tags = {'div', 'section', 'article', 'ul', 'ol'}
+
+        if isinstance(node, NavigableString):
+            text = ' '.join(str(node).split())
+            if text:
+                lines.append(text)
+            return
+
+        if not isinstance(node, Tag):
+            return
+
+        name = node.name.lower()
+        if name in {'img', 'image', 'svg'}:
+            lines.append(self._image_placeholder_from_tag(node))
+            return
+
+        if name in block_tags:
+            line = self._inline_markdown_with_placeholders(node)
+            if line:
+                if name.startswith('h') and len(name) == 2 and name[1].isdigit():
+                    level = min(6, max(1, int(name[1])))
+                    line = f"{'#' * level} {line}"
+                elif name == 'blockquote':
+                    line = f'> {line}'
+                elif name == 'li':
+                    line = f'- {line}'
+                lines.append(line)
+            return
+
+        if name in container_tags:
+            for child in node.children:
+                self._collect_md_lines(child, lines)
+            return
+
+        for child in node.children:
+            self._collect_md_lines(child, lines)
+
+    def _inline_markdown_with_placeholders(self, node: Tag) -> str:
+        parts: List[str] = []
+
+        for child in node.children:
+            if isinstance(child, NavigableString):
+                text = ' '.join(str(child).split())
+                if text:
+                    parts.append(text)
+                continue
+
+            if not isinstance(child, Tag):
+                continue
+
+            name = child.name.lower()
+
+            if name in {'img', 'image', 'svg'}:
+                parts.append(self._image_placeholder_from_tag(child))
+                continue
+
+            if name == 'br':
+                parts.append('  \n')
+                continue
+
+            nested = self._inline_markdown_with_placeholders(child)
+            if not nested:
+                continue
+
+            if name in {'strong', 'b'}:
+                nested = f'**{nested}**'
+            elif name in {'em', 'i', 'cite', 'var'}:
+                nested = f'*{nested}*'
+            elif name in {'s', 'strike', 'del'}:
+                nested = f'~~{nested}~~'
+            elif name == 'u':
+                nested = f'<u>{nested}</u>'
+            elif name == 'sup':
+                nested = f'<sup>{nested}</sup>'
+            elif name == 'sub':
+                nested = f'<sub>{nested}</sub>'
+
+            parts.append(nested)
 
         return ' '.join(part for part in parts if part).strip()
 

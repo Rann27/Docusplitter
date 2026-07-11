@@ -120,6 +120,7 @@ export default function ExportPanel() {
           <option value="docx">DOCX</option>
           <option value="epub">EPUB</option>
           <option value="txt">TXT</option>
+          <option value="md">MARKDOWN (.MD)</option>
           <option value="pdf">PDF</option>
         </select>
       </div>
