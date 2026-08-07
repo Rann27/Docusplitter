@@ -14,6 +14,8 @@ export default function SplitPanel() {
     pdfSplitPoints,
     epubSearchQuery,
     epubSplitPoints,
+    mdSearchQuery,
+    mdSplitPoints,
     setSplitMethod,
     setNParts,
     setMarker,
@@ -22,15 +24,18 @@ export default function SplitPanel() {
     togglePdfSplitPoint,
     setEpubSearchQuery,
     toggleEpubSplitPoint,
+    setMdSearchQuery,
+    toggleMdSplitPoint,
     setStatus,
     addToast,
     status,
   } = useAppStore();
 
-  const { splitByN, splitByMarkers, splitByStyle, splitByParagraphs, updateConfig } = usePyWebView();
+  const { splitByN, splitByMarkers, splitByStyle, splitByParagraphs, splitByLines, updateConfig } = usePyWebView();
   const isLoading = status === 'loading' || status === 'splitting' || status === 'saving';
   const isPdf = docInfo?.type === 'pdf';
   const isEpub = docInfo?.type === 'epub';
+  const isMd = docInfo?.type === 'md';
   const [pageInput, setPageInput] = useState('');
 
   // Auto-compute PDF split result from split points
@@ -69,6 +74,21 @@ export default function SplitPanel() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [isEpub, splitMethod, filePath, epubSplitPoints]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Live-update split preview for Markdown text-search split (backend call, debounced)
+  useEffect(() => {
+    if (!isMd || splitMethod !== 'lines' || !filePath) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await splitByLines(filePath, mdSplitPoints);
+        if (!cancelled) setSplitResult(result);
+      } catch {
+        // ignore live-preview errors — real errors surface on export
+      }
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [isMd, splitMethod, filePath, mdSplitPoints]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const truncate = (text: string, max = 90) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
   const epubSearchMatches = useMemo(() => {
@@ -76,6 +96,12 @@ export default function SplitPanel() {
     const q = epubSearchQuery.trim().toLowerCase();
     return docInfo.paragraphs.filter((p) => p.index !== 1 && p.text.toLowerCase().includes(q));
   }, [isEpub, docInfo?.paragraphs, epubSearchQuery]);
+
+  const mdSearchMatches = useMemo(() => {
+    if (!isMd || !docInfo?.lines || !mdSearchQuery.trim()) return [];
+    const q = mdSearchQuery.trim().toLowerCase();
+    return docInfo.lines.filter((l) => l.index !== 1 && l.text.trim() && l.text.toLowerCase().includes(q));
+  }, [isMd, docInfo?.lines, mdSearchQuery]);
 
   const handleSplit = useCallback(async () => {
     if (!filePath) {
@@ -397,6 +423,170 @@ export default function SplitPanel() {
     );
   }
 
+  // ── Markdown Text-Search Split UI ─────────────────────────────────────────────
+  if (isMd && splitMethod === 'lines') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="neo-h2" style={{ textTransform: 'uppercase' }}>SPLIT METHOD</div>
+
+        <div className="neo-radio-group">
+          <div className="neo-radio-option" onClick={() => setSplitMethod('n_parts')}>
+            <div className="neo-radio-indicator" />
+            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>N EQUAL PARTS</div>
+          </div>
+          <div className="neo-radio-option" onClick={() => setSplitMethod('markers')}>
+            <div className="neo-radio-indicator" />
+            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY MARKER</div>
+          </div>
+          <div className="neo-radio-option" onClick={() => setSplitMethod('style')}>
+            <div className="neo-radio-indicator" />
+            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY STYLE</div>
+          </div>
+          <div className="neo-radio-option active" onClick={() => setSplitMethod('lines')}>
+            <div className="neo-radio-indicator" />
+            <div>
+              <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TEXT SEARCH</div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>CARI KALIMAT, PILIH BARIS</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Info banner */}
+        <div style={{
+          padding: '10px 12px',
+          background: 'var(--color-surface-2)',
+          border: '2.5px solid var(--color-border)',
+          fontSize: '11px',
+          textTransform: 'uppercase',
+          fontWeight: 700,
+          color: 'var(--color-text-muted)',
+          lineHeight: 1.6,
+        }}>
+          KETIK KALIMAT UNTUK MENCARI BARIS (SEPERTI CTRL+F).
+          KLIK HASIL PENCARIAN UNTUK MENANDAI SEBAGAI SPLIT POINT.
+          SPLIT TETAP PER BARIS ASLI FILE.
+        </div>
+
+        {/* Search input */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <label className="neo-caption">CARI KALIMAT</label>
+          <input
+            type="text"
+            className="neo-input"
+            placeholder="KETIK KATA ATAU KALIMAT..."
+            value={mdSearchQuery}
+            onChange={(e) => setMdSearchQuery(e.target.value)}
+          />
+        </div>
+
+        {/* Search results */}
+        {mdSearchQuery.trim() && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <label className="neo-caption">
+              HASIL PENCARIAN ({mdSearchMatches.length})
+            </label>
+            {mdSearchMatches.length === 0 ? (
+              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', padding: '4px 0' }}>
+                TIDAK ADA BARIS YANG COCOK
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '220px', overflowY: 'auto' }}>
+                {mdSearchMatches.map((match, i) => {
+                  const isActive = mdSplitPoints.includes(match.index);
+                  return (
+                    <div
+                      key={match.index}
+                      onClick={() => toggleMdSplitPoint(match.index)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '8px 10px',
+                        background: isActive ? 'var(--color-primary)' : 'var(--color-surface-2)',
+                        border: '2.5px solid var(--color-border)',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                      }}
+                    >
+                      <span style={{ fontWeight: 900, whiteSpace: 'nowrap', color: isActive ? '#111111' : 'var(--color-text-muted)' }}>
+                        {isActive ? '✓' : '+'}
+                      </span>
+                      <span style={{
+                        fontWeight: 900,
+                        whiteSpace: 'nowrap',
+                        fontSize: '10px',
+                        padding: '2px 6px',
+                        border: `1.5px solid ${isActive ? '#111111' : 'var(--color-border)'}`,
+                        color: isActive ? '#111111' : 'var(--color-text-muted)',
+                      }}>
+                        {i + 1}/{mdSearchMatches.length}
+                      </span>
+                      <span style={{ color: isActive ? '#111111' : 'var(--color-text)', lineHeight: 1.4 }}>
+                        {truncate(match.text)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Split points list */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <label className="neo-caption">
+            SPLIT POINTS ({mdSplitPoints.length})
+          </label>
+          {mdSplitPoints.length === 0 ? (
+            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', padding: '4px 0' }}>
+              BELUM ADA — DOKUMEN JADI 1 PART
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {mdSplitPoints.map((idx) => {
+                const line = docInfo?.lines?.find((l) => l.index === idx);
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '6px 10px',
+                      background: 'var(--color-surface-2)',
+                      border: '2.5px solid var(--color-border)',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                    }}
+                  >
+                    <span style={{ lineHeight: 1.4 }}>LINE {idx}: {truncate(line?.text || '', 55)}</span>
+                    <button
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--color-red)',
+                        fontWeight: 900,
+                        fontSize: '14px',
+                        lineHeight: 1,
+                        padding: '0 4px',
+                        flexShrink: 0,
+                      }}
+                      onClick={() => toggleMdSplitPoint(idx)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div className="neo-h2" style={{ textTransform: 'uppercase' }}>SPLIT METHOD</div>
@@ -444,6 +634,19 @@ export default function SplitPanel() {
             <div>
               <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TEXT SEARCH</div>
               <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>CARI KALIMAT, PILIH PARAGRAF</div>
+            </div>
+          </div>
+        )}
+
+        {isMd && (
+          <div
+            className={`neo-radio-option${(splitMethod as string) === 'lines' ? ' active' : ''}`}
+            onClick={() => setSplitMethod('lines')}
+          >
+            <div className="neo-radio-indicator" />
+            <div>
+              <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TEXT SEARCH</div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>CARI KALIMAT, PILIH BARIS</div>
             </div>
           </div>
         )}

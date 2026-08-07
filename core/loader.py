@@ -161,6 +161,7 @@ class DocumentLoader:
 
         char_count = len(text)
         word_count = len(text.split())
+        lines = [{'index': i + 1, 'text': line} for i, line in enumerate(text.splitlines())]
 
         return {
             'type': 'md',
@@ -170,6 +171,7 @@ class DocumentLoader:
             'wordCount': word_count,
             'fileName': path.name,
             'fileSize': self._format_size(path.stat().st_size),
+            'lines': lines,
         }
 
     def _load_pdf(self, path: Path) -> Dict:

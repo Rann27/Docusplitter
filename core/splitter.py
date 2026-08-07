@@ -109,6 +109,33 @@ class DocumentSplitter:
 
         return {'parts': result_parts, 'totalParts': len(result_parts)}
 
+    def split_by_lines(self, file_path: str, split_indices: list) -> Dict[str, Any]:
+        """Split Markdown by raw line index (search-based). split_indices: 1-based line numbers that start a new part."""
+        path = Path(file_path)
+        if path.suffix.lower() != '.md':
+            raise ValueError("Line-based text-search splitting is only available for Markdown files")
+
+        with open(path, 'r', encoding='utf-8') as f:
+            lines = f.readlines()
+        total = len(lines)
+        if total == 0:
+            raise ValueError("No content found in Markdown file")
+
+        normalized = sorted(set(int(i) for i in split_indices if 2 <= int(i) <= total))
+        all_starts = [1] + normalized
+
+        parts_lines = []
+        for i, start in enumerate(all_starts):
+            end = all_starts[i + 1] if i + 1 < len(all_starts) else total + 1
+            parts_lines.append(lines[start - 1:end - 1])
+
+        result_parts = self._convert_txt_parts(parts_lines, path.name)
+        for i, group in enumerate(parts_lines):
+            heading_text = next((line.strip() for line in group if line.strip()), '')
+            result_parts[i]['headingText'] = heading_text
+
+        return {'parts': result_parts, 'totalParts': len(result_parts)}
+
     def split_by_style(self, file_path: str, style_name: str) -> Dict[str, Any]:
         path = Path(file_path)
         ext = path.suffix.lower()

@@ -81,6 +81,14 @@ class API:
         except Exception as e:
             raise Exception(f"Failed to split document: {str(e)}")
 
+    def split_by_lines(self, file_path: str, split_indices: list) -> Dict[str, Any]:
+        """Split Markdown document by raw line index (text-search based)."""
+        try:
+            result = splitter.split_by_lines(file_path, split_indices)
+            return self._strip_content(result)
+        except Exception as e:
+            raise Exception(f"Failed to split document: {str(e)}")
+
     def _strip_content(self, result: Dict) -> Dict:
         """Remove non-serializable 'content' field from parts before sending to JS."""
         serializable_parts = []
