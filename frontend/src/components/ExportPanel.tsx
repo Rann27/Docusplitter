@@ -35,7 +35,7 @@ export default function ExportPanel() {
   const { saveSplit, openFolderDialog, updateConfig } = usePyWebView();
   const isLoading = status === 'loading' || status === 'splitting' || status === 'saving';
   const isEpubToTxt = document?.type === 'epub' && outputFormat === 'txt';
-  const showRenameByHeading = (splitMethod === 'style' || splitMethod === 'paragraphs') && (document?.type === 'docx' || document?.type === 'epub');
+  const showRenameByHeading = (splitMethod === 'style' || splitMethod === 'paragraphs') && (document?.type === 'docx' || document?.type === 'epub' || document?.type === 'md');
   const [folderDragOver, setFolderDragOver] = useState(false);
 
   // Update auto path when output format changes

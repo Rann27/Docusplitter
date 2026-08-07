@@ -14,6 +14,7 @@ from core.media_helpers import (
     extract_epub_blocks,
     inline_epub_images_in_body,
     iter_epub_content_documents,
+    parse_markdown_blocks,
 )
 
 # Suppress XML parsed as HTML warning for EPUB content
@@ -40,6 +41,8 @@ class DocumentLoader:
             return self._load_txt(path)
         elif ext == '.pdf':
             return self._load_pdf(path)
+        elif ext == '.md':
+            return self._load_md(path)
         else:
             raise ValueError(f"Unsupported file format: {ext}")
     
@@ -146,6 +149,29 @@ class DocumentLoader:
             'fileSize': self._format_size(path.stat().st_size)
         }
     
+    def _load_md(self, path: Path) -> Dict:
+        with open(path, 'r', encoding='utf-8') as f:
+            text = f.read()
+
+        blocks = parse_markdown_blocks(text)
+        html_parts = [b['html'] for b in blocks]
+        styles = set()
+        for b in blocks:
+            styles.update(b['styles'])
+
+        char_count = len(text)
+        word_count = len(text.split())
+
+        return {
+            'type': 'md',
+            'html': '\n'.join(html_parts),
+            'styles': sorted(list(styles)),
+            'charCount': char_count,
+            'wordCount': word_count,
+            'fileName': path.name,
+            'fileSize': self._format_size(path.stat().st_size),
+        }
+
     def _load_pdf(self, path: Path) -> Dict:
         import fitz  # PyMuPDF
         doc = fitz.open(str(path))

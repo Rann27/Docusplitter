@@ -431,7 +431,7 @@ export default function SplitPanel() {
           <div className="neo-radio-indicator" />
           <div>
             <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY STYLE</div>
-            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>SPLIT AT STYLE (DOCX/EPUB)</div>
+            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>SPLIT AT STYLE (DOCX/EPUB/MD)</div>
           </div>
         </div>
 

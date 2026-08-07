@@ -136,7 +136,7 @@ export default function DropZone() {
       <div className="neo-drop-zone-text">DROP DOCUMENT HERE</div>
       <div className="neo-drop-zone-hint">OR CLICK TO BROWSE</div>
       <div className="neo-drop-zone-hint" style={{ marginTop: '8px' }}>
-        SUPPORTS EPUB, DOCX, TXT, PDF
+        SUPPORTS EPUB, DOCX, TXT, PDF, MD
       </div>
     </div>
   );

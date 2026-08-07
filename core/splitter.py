@@ -9,6 +9,7 @@ from core.media_helpers import (
     extract_epub_blocks,
     inline_epub_images_in_body,
     iter_epub_content_documents,
+    parse_markdown_blocks,
 )
 from bs4 import XMLParsedAsHTMLWarning
 
@@ -30,9 +31,11 @@ class DocumentSplitter:
             return self._split_epub_by_n(path, n)
         elif ext == '.txt':
             return self._split_txt_by_n(path, n)
+        elif ext == '.md':
+            return self._split_txt_by_n(path, n)
         else:
             raise ValueError(f"Unsupported file format: {ext}")
-    
+
     def split_by_markers(self, file_path: str, marker: str) -> Dict[str, Any]:
         path = Path(file_path)
         ext = path.suffix.lower()
@@ -43,6 +46,8 @@ class DocumentSplitter:
         elif ext == '.epub':
             return self._split_epub_by_markers(path, marker)
         elif ext == '.txt':
+            return self._split_txt_by_markers(path, marker)
+        elif ext == '.md':
             return self._split_txt_by_markers(path, marker)
         else:
             raise ValueError(f"Unsupported file format: {ext}")
@@ -113,7 +118,9 @@ class DocumentSplitter:
             return self._split_docx_by_style(path, style_name)
         if ext == '.epub':
             return self._split_epub_by_style(path, style_name)
-        raise ValueError("Style-based splitting is only available for DOCX and EPUB files")
+        if ext == '.md':
+            return self._split_md_by_style(path, style_name)
+        raise ValueError("Style-based splitting is only available for DOCX, EPUB, and Markdown files")
     
     # ---- N Parts ----
     
@@ -235,7 +242,36 @@ class DocumentSplitter:
             heading_block = next((b for b in part_group if style_name in b['styles']), part_group[0])
             result_parts[i]['headingText'] = heading_block['text'].strip()
         return {'parts': result_parts, 'totalParts': len(result_parts)}
-    
+
+    def _split_md_by_style(self, path: Path, style_name: str) -> Dict[str, Any]:
+        with open(path, 'r', encoding='utf-8') as f:
+            text = f.read()
+
+        blocks = parse_markdown_blocks(text)
+        if not blocks:
+            raise ValueError("No content found in Markdown file")
+
+        style_found = any(style_name in block['styles'] for block in blocks)
+        if not style_found:
+            raise ValueError(f"Style not found in Markdown file: {style_name}")
+
+        parts = []
+        current = []
+        for block in blocks:
+            if style_name in block['styles'] and current:
+                parts.append(current)
+                current = []
+            current.append(block)
+
+        if current:
+            parts.append(current)
+
+        result_parts = self._convert_epub_block_parts(parts, path.name)
+        for i, part_group in enumerate(parts):
+            heading_block = next((b for b in part_group if style_name in b['styles']), part_group[0])
+            result_parts[i]['headingText'] = heading_block['text'].strip()
+        return {'parts': result_parts, 'totalParts': len(result_parts)}
+
     # ---- Helpers ----
     
     def _split_list_by_n(self, items: List[Any], n: int) -> List[List[Any]]:

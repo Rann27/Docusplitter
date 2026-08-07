@@ -21,7 +21,7 @@ class API:
         """Open file picker dialog and return selected file path."""
         result = webview.windows[0].create_file_dialog(
             webview.FileDialog.OPEN,
-            file_types=('Documents (*.epub;*.docx;*.txt;*.pdf)', 'All files (*.*)')
+            file_types=('Documents (*.epub;*.docx;*.txt;*.pdf;*.md)', 'All files (*.*)')
         )
         if result and len(result) > 0:
             return result[0]

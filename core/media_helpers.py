@@ -181,6 +181,85 @@ def extract_epub_blocks(book, image_map: Dict[str, Dict[str, Any]]) -> List[Dict
     return blocks
 
 
+def _md_inline_to_html(text: str) -> str:
+    """Convert a line of Markdown inline syntax (bold/italic/strike/code) to safe HTML."""
+    escaped = html_module.escape(text)
+    escaped = re.sub(r'`([^`]+)`', r'<code>\1</code>', escaped)
+    escaped = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', escaped)
+    escaped = re.sub(r'__([^_]+)__', r'<strong>\1</strong>', escaped)
+    escaped = re.sub(r'~~([^~]+)~~', r'<s>\1</s>', escaped)
+    escaped = re.sub(r'(?<!\*)\*([^*]+)\*(?!\*)', r'<em>\1</em>', escaped)
+    escaped = re.sub(r'(?<!_)_([^_]+)_(?!_)', r'<em>\1</em>', escaped)
+    return escaped
+
+
+def parse_markdown_blocks(text: str) -> List[Dict[str, Any]]:
+    """Parse raw Markdown text into an ordered list of heading/paragraph/list/quote blocks."""
+    heading_re = re.compile(r'^(#{1,6})\s+(.*)$')
+    list_re = re.compile(r'^\s*(?:[-*+]|\d+\.)\s+(.*)$')
+    quote_re = re.compile(r'^\s*>\s?(.*)$')
+
+    blocks: List[Dict[str, Any]] = []
+    paragraph_buf: List[str] = []
+    quote_buf: List[str] = []
+
+    def flush_paragraph():
+        if paragraph_buf:
+            raw = ' '.join(paragraph_buf).strip()
+            paragraph_buf.clear()
+            if raw:
+                blocks.append({'html': f'<p>{_md_inline_to_html(raw)}</p>', 'text': raw, 'styles': set()})
+
+    def flush_quote():
+        if quote_buf:
+            raw = ' '.join(quote_buf).strip()
+            quote_buf.clear()
+            if raw:
+                blocks.append({'html': f'<blockquote>{_md_inline_to_html(raw)}</blockquote>', 'text': raw, 'styles': set()})
+
+    for line in text.splitlines():
+        stripped = line.strip()
+
+        if not stripped:
+            flush_paragraph()
+            flush_quote()
+            continue
+
+        heading_match = heading_re.match(stripped)
+        if heading_match:
+            flush_paragraph()
+            flush_quote()
+            level = len(heading_match.group(1))
+            raw = heading_match.group(2).strip()
+            blocks.append({
+                'html': f'<h{level}>{_md_inline_to_html(raw)}</h{level}>',
+                'text': raw,
+                'styles': {f'Heading {level}'},
+            })
+            continue
+
+        quote_match = quote_re.match(line)
+        if quote_match:
+            flush_paragraph()
+            quote_buf.append(quote_match.group(1))
+            continue
+        flush_quote()
+
+        list_match = list_re.match(line)
+        if list_match:
+            flush_paragraph()
+            raw = list_match.group(1).strip()
+            blocks.append({'html': f'<li>{_md_inline_to_html(raw)}</li>', 'text': raw, 'styles': set()})
+            continue
+
+        paragraph_buf.append(stripped)
+
+    flush_paragraph()
+    flush_quote()
+
+    return blocks
+
+
 def extract_docx_run_images(run, document_part) -> List[Dict[str, Any]]:
     images: List[Dict[str, Any]] = []
     blips = run._element.xpath('.//a:blip')
