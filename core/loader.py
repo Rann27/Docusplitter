@@ -12,6 +12,7 @@ from core.media_helpers import (
     build_epub_image_map,
     docx_paragraph_to_html,
     extract_epub_blocks,
+    extract_epub_toc,
     inline_epub_images_in_body,
     iter_epub_content_documents,
     parse_markdown_blocks,
@@ -111,6 +112,7 @@ class DocumentLoader:
         
         blocks = extract_epub_blocks(book, image_map)
         paragraphs = [{'index': i + 1, 'text': b['text']} for i, b in enumerate(blocks)]
+        toc = extract_epub_toc(book)
 
         return {
             'type': 'epub',
@@ -121,6 +123,7 @@ class DocumentLoader:
             'fileName': path.name,
             'fileSize': self._format_size(path.stat().st_size),
             'paragraphs': paragraphs,
+            'toc': toc,
         }
     
     def _load_txt(self, path: Path) -> Dict:

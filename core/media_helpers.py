@@ -64,6 +64,24 @@ def iter_epub_content_documents(book):
         return []
 
     documents = []
+
+    # Prioritize reading order from spine if available
+    spine = getattr(book, 'spine', None)
+    if spine:
+        for spine_entry in spine:
+            item_id = spine_entry[0] if isinstance(spine_entry, (tuple, list)) else spine_entry
+            if not item_id or item_id in ('nav', 'ncx'):
+                continue
+            item = book.get_item_with_id(item_id)
+            if item and getattr(item, 'get_type', lambda: None)() == ebooklib.ITEM_DOCUMENT:
+                is_chapter = getattr(item, 'is_chapter', None)
+                if callable(is_chapter) and not is_chapter():
+                    continue
+                documents.append(item)
+
+        if documents:
+            return documents
+
     for item in book.get_items_of_type(ebooklib.ITEM_DOCUMENT):
         is_chapter = getattr(item, 'is_chapter', None)
         if callable(is_chapter) and not is_chapter():
@@ -71,6 +89,43 @@ def iter_epub_content_documents(book):
         documents.append(item)
 
     return documents
+
+
+def extract_epub_toc(book) -> List[Dict[str, Any]]:
+    """Extract and flatten Table of Contents from an EPUB book."""
+    toc_list = getattr(book, 'toc', [])
+    items: List[Dict[str, Any]] = []
+
+    def _append(entry, level: int) -> None:
+        title = getattr(entry, 'title', '') or ''
+        href = getattr(entry, 'href', '') or ''
+        if not (title or href):
+            return
+
+        parsed = urlparse(href or '')
+        items.append({
+            'index': len(items) + 1,
+            'title': str(title).strip(),
+            'href': str(href).strip(),
+            'file_name': normalize_epub_path(parsed.path),
+            'anchor': (parsed.fragment or '').strip(),
+            'level': level,
+        })
+
+    def _recurse(entries, level=1):
+        for entry in entries:
+            # (Section, [children]) — a nested group; the section itself may be
+            # a plain label with no href.
+            if isinstance(entry, (tuple, list)):
+                section, subitems = entry
+                _append(section, level)
+                _recurse(subitems, level + 1)
+            else:
+                # Link or Section — both expose .title / .href.
+                _append(entry, level)
+
+    _recurse(toc_list)
+    return items
 
 
 def image_name_from_src(src: str, fallback: str = 'image') -> str:
@@ -122,51 +177,67 @@ def inline_epub_images_in_body(body, item_file_name: str, image_map: Dict[str, D
         svg['data-filename'] = image_name_from_src(item_file_name, fallback='inline.svg')
 
 
+def _collect_epub_node_blocks(node, norm_file: str, blocks: List[Dict[str, Any]]) -> None:
+    text_block_tags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote'}
+
+    if not getattr(node, 'name', None):
+        text = str(node).strip()
+        if text:
+            blocks.append({
+                'html': f'<p>{html_module.escape(text)}</p>',
+                'text': text,
+                'styles': set(),
+                'file_name': norm_file,
+                'anchor_id': '',
+            })
+        return
+
+    anchor_id = (node.get('id') or node.get('name') or '').strip()
+
+    if node.name in text_block_tags:
+        text = node.get_text(separator=' ', strip=True)
+        styles = set()
+        if node.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']:
+            styles.add(f"Heading {node.name[1]}")
+        for cls in node.get('class', []):
+            cls_name = str(cls).strip()
+            if cls_name:
+                styles.add(f"Class: {cls_name}")
+
+        blocks.append({
+            'html': str(node),
+            'text': text,
+            'styles': styles,
+            'file_name': norm_file,
+            'anchor_id': anchor_id,
+        })
+        return
+
+    if node.name in {'img', 'svg'}:
+        styles = set()
+        for cls in node.get('class', []):
+            cls_name = str(cls).strip()
+            if cls_name:
+                styles.add(f"Class: {cls_name}")
+
+        blocks.append({
+            'html': str(node),
+            'text': '',
+            'styles': styles,
+            'file_name': norm_file,
+            'anchor_id': anchor_id,
+        })
+        return
+
+    for child in getattr(node, 'children', []):
+        _collect_epub_node_blocks(child, norm_file, blocks)
+
+
 def extract_epub_blocks(book, image_map: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Flatten an EPUB book into an ordered list of paragraph/heading/image blocks."""
+    """Flatten an EPUB book into an ordered list of paragraph/heading/image blocks with file/anchor metadata."""
     from bs4 import BeautifulSoup
 
     blocks: List[Dict[str, Any]] = []
-    text_block_tags = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'li', 'blockquote'}
-    container_tags = {'div', 'section', 'article', 'ul', 'ol'}
-
-    def collect_blocks(node):
-        if not getattr(node, 'name', None):
-            text = str(node).strip()
-            if text:
-                blocks.append({'html': f'<p>{html_module.escape(text)}</p>', 'text': text, 'styles': set()})
-            return
-
-        if node.name in text_block_tags:
-            text = node.get_text(separator=' ', strip=True)
-            styles = set()
-            if node.name in ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']:
-                styles.add(f"Heading {node.name[1]}")
-            for cls in node.get('class', []):
-                cls_name = str(cls).strip()
-                if cls_name:
-                    styles.add(f"Class: {cls_name}")
-
-            blocks.append({'html': str(node), 'text': text, 'styles': styles})
-            return
-
-        if node.name == 'img':
-            styles = set()
-            for cls in node.get('class', []):
-                cls_name = str(cls).strip()
-                if cls_name:
-                    styles.add(f"Class: {cls_name}")
-
-            blocks.append({'html': str(node), 'text': '', 'styles': styles})
-            return
-
-        if node.name in container_tags:
-            for child in node.children:
-                collect_blocks(child)
-            return
-
-        for child in node.children:
-            collect_blocks(child)
 
     for item in iter_epub_content_documents(book):
         soup = BeautifulSoup(item.get_content(), 'lxml')
@@ -174,9 +245,10 @@ def extract_epub_blocks(book, image_map: Dict[str, Dict[str, Any]]) -> List[Dict
         if not body:
             continue
         inline_epub_images_in_body(body, item.file_name, image_map)
+        norm_file = normalize_epub_path(item.file_name)
 
         for child in body.children:
-            collect_blocks(child)
+            _collect_epub_node_blocks(child, norm_file, blocks)
 
     return blocks
 
@@ -237,7 +309,6 @@ def parse_markdown_blocks(text: str) -> List[Dict[str, Any]]:
                 'styles': {f'Heading {level}'},
             })
             continue
-
         quote_match = quote_re.match(line)
         if quote_match:
             flush_paragraph()

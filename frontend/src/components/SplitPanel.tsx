@@ -14,6 +14,7 @@ export default function SplitPanel() {
     pdfSplitPoints,
     epubSearchQuery,
     epubSplitPoints,
+    epubTocSplitPoints,
     mdSearchQuery,
     mdSplitPoints,
     setSplitMethod,
@@ -24,6 +25,9 @@ export default function SplitPanel() {
     togglePdfSplitPoint,
     setEpubSearchQuery,
     toggleEpubSplitPoint,
+    toggleEpubTocSplitPoint,
+    selectAllEpubTocSplitPoints,
+    clearAllEpubTocSplitPoints,
     setMdSearchQuery,
     toggleMdSplitPoint,
     setStatus,
@@ -31,7 +35,7 @@ export default function SplitPanel() {
     status,
   } = useAppStore();
 
-  const { splitByN, splitByMarkers, splitByStyle, splitByParagraphs, splitByLines, updateConfig } = usePyWebView();
+  const { splitByN, splitByMarkers, splitByStyle, splitByParagraphs, splitByLines, splitByToc, updateConfig } = usePyWebView();
   const isLoading = status === 'loading' || status === 'splitting' || status === 'saving';
   const isPdf = docInfo?.type === 'pdf';
   const isEpub = docInfo?.type === 'epub';
@@ -58,6 +62,21 @@ export default function SplitPanel() {
     });
     setSplitResult({ parts, totalParts: parts.length });
   }, [isPdf, pdfSplitPoints, docInfo?.pageCount]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live-update split preview for EPUB ToC split (backend call, debounced)
+  useEffect(() => {
+    if (!isEpub || splitMethod !== 'toc' || !filePath) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await splitByToc(filePath, epubTocSplitPoints);
+        if (!cancelled) setSplitResult(result);
+      } catch {
+        // ignore live-preview errors
+      }
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [isEpub, splitMethod, filePath, epubTocSplitPoints]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live-update split preview for EPUB text-search split (backend call, debounced)
   useEffect(() => {
@@ -113,7 +132,10 @@ export default function SplitPanel() {
       setStatus('splitting', 'SPLITTING...');
       let result: any;
 
-      if (splitMethod === 'n_parts') {
+      if (splitMethod === 'toc') {
+        result = await splitByToc(filePath, epubTocSplitPoints);
+        updateConfig({ lastSplitMethod: 'toc' });
+      } else if (splitMethod === 'n_parts') {
         if (nParts < 2) {
           addToast('error', 'MINIMUM 2 PARTS REQUIRED');
           setStatus('error', 'INVALID PARAMETERS');
@@ -146,8 +168,7 @@ export default function SplitPanel() {
       setStatus('error', 'SPLIT FAILED');
       addToast('error', 'SPLIT FAILED');
     }
-  }, [filePath, splitMethod, nParts, marker, selectedStyle, splitByN, splitByMarkers, splitByStyle, setSplitResult, setStatus, addToast, updateConfig]);
-
+  }, [filePath, splitMethod, nParts, marker, selectedStyle, epubTocSplitPoints, epubSplitPoints, mdSplitPoints, splitByToc, splitByParagraphs, splitByLines, splitByN, splitByMarkers, splitByStyle, setSplitResult, setStatus, addToast, updateConfig]);
   // ── PDF Split UI ───────────────────────────────────────────────────────────
   if (isPdf) {
     const totalPages = docInfo?.pageCount ?? 0;
@@ -260,6 +281,146 @@ export default function SplitPanel() {
     );
   }
 
+  // ── EPUB ToC Split UI ───────────────────────────────────────────────────────
+  if (isEpub && splitMethod === 'toc') {
+    const tocItems = docInfo?.toc || [];
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="neo-h2" style={{ textTransform: 'uppercase' }}>SPLIT METHOD</div>
+
+        <div className="neo-radio-group">
+          <div className="neo-radio-option active" onClick={() => setSplitMethod('toc')}>
+            <div className="neo-radio-indicator" />
+            <div>
+              <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TABLE OF CONTENTS</div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>SPLIT OTOMATIS PER BAB (TOC)</div>
+            </div>
+          </div>
+          <div className="neo-radio-option" onClick={() => setSplitMethod('n_parts')}>
+            <div className="neo-radio-indicator" />
+            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>N EQUAL PARTS</div>
+          </div>
+          <div className="neo-radio-option" onClick={() => setSplitMethod('markers')}>
+            <div className="neo-radio-indicator" />
+            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY MARKER</div>
+          </div>
+          <div className="neo-radio-option" onClick={() => setSplitMethod('style')}>
+            <div className="neo-radio-indicator" />
+            <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY STYLE</div>
+          </div>
+          <div className="neo-radio-option" onClick={() => setSplitMethod('paragraphs')}>
+            <div className="neo-radio-indicator" />
+            <div>
+              <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TEXT SEARCH</div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>CARI KALIMAT, PILIH PARAGRAF</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Info banner */}
+        <div style={{
+          padding: '10px 12px',
+          background: 'var(--color-surface-2)',
+          border: '2.5px solid var(--color-border)',
+          fontSize: '11px',
+          textTransform: 'uppercase',
+          fontWeight: 700,
+          color: 'var(--color-text-muted)',
+          lineHeight: 1.6,
+        }}>
+          MEMECAH DOKUMEN BERDASARKAN DAFTAR ISI (TOC) BAWAAN EPUB.
+          KLIK BAB UNTUK MENGAKTIFKAN/MENONAKTIFKAN SEBAGAI SPLIT POINT.
+        </div>
+
+        {/* ToC list controls */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <label className="neo-caption">
+            DAFTAR BAB / TOC ({epubTocSplitPoints.length}/{tocItems.length} DIPILIH)
+          </label>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              className="neo-button small"
+              style={{ padding: '2px 8px', fontSize: '10px' }}
+              onClick={selectAllEpubTocSplitPoints}
+            >
+              ALL
+            </button>
+            <button
+              className="neo-button small"
+              style={{ padding: '2px 8px', fontSize: '10px' }}
+              onClick={clearAllEpubTocSplitPoints}
+            >
+              CLEAR
+            </button>
+          </div>
+        </div>
+
+        {/* ToC items list */}
+        {tocItems.length === 0 ? (
+          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', padding: '8px 0' }}>
+            TIDAK ADA DAFTAR ISI (TOC) TERDETEKSI DI FILE EPUB INI
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '280px', overflowY: 'auto' }}>
+            {tocItems.map((item) => {
+              const isActive = epubTocSplitPoints.includes(item.index);
+              const indent = Math.max(0, (item.level - 1) * 12);
+              return (
+                <div
+                  key={item.index}
+                  onClick={() => toggleEpubTocSplitPoint(item.index)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '8px 10px',
+                    paddingLeft: `${10 + indent}px`,
+                    background: isActive ? 'var(--color-primary)' : 'var(--color-surface-2)',
+                    border: '2.5px solid var(--color-border)',
+                    cursor: 'pointer',
+                    fontSize: '11px',
+                  }}
+                >
+                  <span style={{ fontWeight: 900, whiteSpace: 'nowrap', color: isActive ? '#111111' : 'var(--color-text-muted)' }}>
+                    {isActive ? '✓' : '+'}
+                  </span>
+                  <span style={{
+                    fontWeight: 900,
+                    whiteSpace: 'nowrap',
+                    fontSize: '10px',
+                    padding: '2px 6px',
+                    border: `1.5px solid ${isActive ? '#111111' : 'var(--color-border)'}`,
+                    color: isActive ? '#111111' : 'var(--color-text-muted)',
+                  }}>
+                    {item.index}
+                  </span>
+                  <span style={{ color: isActive ? '#111111' : 'var(--color-text)', fontWeight: 700, lineHeight: 1.4, wordBreak: 'break-word' }}>
+                    {item.title || `Chapter ${item.index}`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {tocItems.length > 0 && epubTocSplitPoints.length === 0 && (
+          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+            TIDAK ADA BAB DIPILIH — DOKUMEN JADI 1 PART
+          </div>
+        )}
+
+        <button
+          className="neo-button full-width"
+          onClick={handleSplit}
+          disabled={isLoading || !filePath}
+        >
+          SPLIT DOCUMENT
+        </button>
+      </div>
+    );
+  }
+
   // ── EPUB Text-Search Split UI ────────────────────────────────────────────────
   if (isEpub && splitMethod === 'paragraphs') {
     return (
@@ -267,6 +428,15 @@ export default function SplitPanel() {
         <div className="neo-h2" style={{ textTransform: 'uppercase' }}>SPLIT METHOD</div>
 
         <div className="neo-radio-group">
+          {docInfo?.toc && docInfo.toc.length > 0 && (
+            <div className="neo-radio-option" onClick={() => setSplitMethod('toc')}>
+              <div className="neo-radio-indicator" />
+              <div>
+                <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TABLE OF CONTENTS</div>
+                <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>SPLIT OTOMATIS PER BAB (TOC)</div>
+              </div>
+            </div>
+          )}
           <div className="neo-radio-option" onClick={() => setSplitMethod('n_parts')}>
             <div className="neo-radio-indicator" />
             <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>N EQUAL PARTS</div>
@@ -419,6 +589,14 @@ export default function SplitPanel() {
             </div>
           )}
         </div>
+
+        <button
+          className="neo-button full-width"
+          onClick={handleSplit}
+          disabled={isLoading || !filePath}
+        >
+          SPLIT DOCUMENT
+        </button>
       </div>
     );
   }
@@ -583,6 +761,14 @@ export default function SplitPanel() {
             </div>
           )}
         </div>
+
+        <button
+          className="neo-button full-width"
+          onClick={handleSplit}
+          disabled={isLoading || !filePath}
+        >
+          SPLIT DOCUMENT
+        </button>
       </div>
     );
   }
@@ -592,6 +778,19 @@ export default function SplitPanel() {
       <div className="neo-h2" style={{ textTransform: 'uppercase' }}>SPLIT METHOD</div>
 
       <div className="neo-radio-group">
+        {isEpub && docInfo?.toc && docInfo.toc.length > 0 && (
+          <div
+            className={`neo-radio-option${splitMethod === 'toc' ? ' active' : ''}`}
+            onClick={() => setSplitMethod('toc')}
+          >
+            <div className="neo-radio-indicator" />
+            <div>
+              <div style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '13px' }}>BY TABLE OF CONTENTS</div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>SPLIT OTOMATIS PER BAB (TOC)</div>
+            </div>
+          </div>
+        )}
+
         <div
           className={`neo-radio-option${splitMethod === 'n_parts' ? ' active' : ''}`}
           onClick={() => setSplitMethod('n_parts')}

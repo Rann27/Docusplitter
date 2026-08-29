@@ -64,6 +64,8 @@ class DocumentExporter:
                 result = splitter.split_by_paragraphs(file_path, params.get('splitPoints', []))
             elif method == 'lines':
                 result = splitter.split_by_lines(file_path, params.get('splitPoints', []))
+            elif method == 'toc':
+                result = splitter.split_by_toc(file_path, params.get('selectedTocIndices', []))
             else:
                 return {
                     'success': False,
@@ -86,6 +88,7 @@ class DocumentExporter:
             base_name = original_path.stem
             total_parts = len(result['parts'])
             pad_width = len(str(total_parts))
+            used_filenames = set()
 
             for part in result['parts']:
                 if rename_by_heading and part.get('headingText'):
@@ -100,6 +103,11 @@ class DocumentExporter:
                         part_filename = f"{base_name}_part{part['index']}.{output_format}"
                 else:
                     part_filename = f"{base_name}_part{part['index']}.{output_format}"
+
+                # Two parts can legitimately carry the same heading (e.g. repeated
+                # "Interlude" chapters). Without this, the later part would silently
+                # overwrite the earlier one and content would be lost.
+                part_filename = self._deduplicate_filename(part_filename, used_filenames)
                 part_path = output_dir / part_filename
 
                 if output_format == 'docx':
@@ -581,7 +589,7 @@ class DocumentExporter:
         title = metadata['title'] or original_path.stem
         new_book.set_title(f"{title} - Part {part['index']}")
         if metadata['creator']:
-            new_book.set_creator(metadata['creator'])
+            new_book.add_author(metadata['creator'])
         if metadata['language']:
             new_book.set_language(metadata['language'])
 
@@ -830,6 +838,25 @@ class DocumentExporter:
             writer.add_page(reader.pages[page_num])
         with open(output_path, 'wb') as f:
             writer.write(f)
+
+    def _deduplicate_filename(self, filename: str, used: set) -> str:
+        """Return a filename not already in `used`, appending _2, _3, ... as needed."""
+        key = filename.lower()
+        if key not in used:
+            used.add(key)
+            return filename
+
+        stem, dot, ext = filename.rpartition('.')
+        if not dot:
+            stem, ext = filename, ''
+
+        counter = 2
+        while True:
+            candidate = f"{stem}_{counter}.{ext}" if ext else f"{stem}_{counter}"
+            if candidate.lower() not in used:
+                used.add(candidate.lower())
+                return candidate
+            counter += 1
 
     def _sanitize_filename(self, text: str, max_length: int = 80) -> str:
         import re

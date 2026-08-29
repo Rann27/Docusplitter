@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type SplitMethod = 'n_parts' | 'markers' | 'style' | 'pages' | 'paragraphs' | 'lines';
+export type SplitMethod = 'n_parts' | 'markers' | 'style' | 'pages' | 'paragraphs' | 'lines' | 'toc';
 export type StatusState = 'idle' | 'loading' | 'splitting' | 'saving' | 'done' | 'error';
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -8,6 +8,15 @@ export interface Toast {
   id: string;
   type: ToastType;
   message: string;
+}
+
+export interface TocItem {
+  index: number;
+  title: string;
+  href: string;
+  file_name: string;
+  anchor: string;
+  level: number;
 }
 
 export interface DocumentInfo {
@@ -22,6 +31,7 @@ export interface DocumentInfo {
   pages?: string[];
   paragraphs?: { index: number; text: string }[];
   lines?: { index: number; text: string }[];
+  toc?: TocItem[];
 }
 
 export interface SplitPart {
@@ -54,6 +64,7 @@ export interface AppState {
   pdfSplitPoints: number[];
   epubSearchQuery: string;
   epubSplitPoints: number[];
+  epubTocSplitPoints: number[];
   mdSearchQuery: string;
   mdSplitPoints: number[];
 
@@ -88,6 +99,10 @@ export interface AppState {
   setEpubSearchQuery: (query: string) => void;
   setEpubSplitPoints: (points: number[]) => void;
   toggleEpubSplitPoint: (index: number) => void;
+  setEpubTocSplitPoints: (points: number[]) => void;
+  toggleEpubTocSplitPoint: (index: number) => void;
+  selectAllEpubTocSplitPoints: () => void;
+  clearAllEpubTocSplitPoints: () => void;
   setMdSearchQuery: (query: string) => void;
   setMdSplitPoints: (points: number[]) => void;
   toggleMdSplitPoint: (index: number) => void;
@@ -124,6 +139,7 @@ export const useAppStore = create<AppState>((set) => ({
   pdfSplitPoints: [],
   epubSearchQuery: '',
   epubSplitPoints: [],
+  epubTocSplitPoints: [],
   mdSearchQuery: '',
   mdSplitPoints: [],
 
@@ -146,7 +162,10 @@ export const useAppStore = create<AppState>((set) => ({
 
   // Actions
   setFilePath: (path) => set({ filePath: path }),
-  setDocument: (doc) => set({ document: doc }),
+  setDocument: (doc) => set({
+    document: doc,
+    epubTocSplitPoints: doc?.toc ? doc.toc.map((t) => t.index) : [],
+  }),
   setSplitMethod: (method) => set({ splitMethod: method }),
   setNParts: (n) => set({ nParts: n }),
   setMarker: (marker) => set({ marker }),
@@ -170,6 +189,18 @@ export const useAppStore = create<AppState>((set) => ({
       : [...state.epubSplitPoints, index].sort((a, b) => a - b);
     return { epubSplitPoints: next };
   }),
+  setEpubTocSplitPoints: (points) => set({ epubTocSplitPoints: [...points].sort((a, b) => a - b) }),
+  toggleEpubTocSplitPoint: (index) => set((state) => {
+    const exists = state.epubTocSplitPoints.includes(index);
+    const next = exists
+      ? state.epubTocSplitPoints.filter((i) => i !== index)
+      : [...state.epubTocSplitPoints, index].sort((a, b) => a - b);
+    return { epubTocSplitPoints: next };
+  }),
+  selectAllEpubTocSplitPoints: () => set((state) => ({
+    epubTocSplitPoints: state.document?.toc ? state.document.toc.map((t) => t.index) : [],
+  })),
+  clearAllEpubTocSplitPoints: () => set({ epubTocSplitPoints: [] }),
   setMdSearchQuery: (query) => set({ mdSearchQuery: query }),
   setMdSplitPoints: (points) => set({ mdSplitPoints: [...points].sort((a, b) => a - b) }),
   toggleMdSplitPoint: (index) => set((state) => {
@@ -220,6 +251,7 @@ export const useAppStore = create<AppState>((set) => ({
     pdfSplitPoints: [],
     epubSearchQuery: '',
     epubSplitPoints: [],
+    epubTocSplitPoints: [],
     mdSearchQuery: '',
     mdSplitPoints: [],
     splitMethod: 'n_parts',

@@ -15,6 +15,7 @@ export default function ExportPanel() {
     selectedStyle,
     pdfSplitPoints,
     epubSplitPoints,
+    epubTocSplitPoints,
     mdSplitPoints,
     outputFormat,
     outputPath,
@@ -36,7 +37,7 @@ export default function ExportPanel() {
   const { saveSplit, openFolderDialog, updateConfig } = usePyWebView();
   const isLoading = status === 'loading' || status === 'splitting' || status === 'saving';
   const isEpubToTxt = document?.type === 'epub' && outputFormat === 'txt';
-  const showRenameByHeading = (splitMethod === 'style' || splitMethod === 'paragraphs' || splitMethod === 'lines') && (document?.type === 'docx' || document?.type === 'epub' || document?.type === 'md');
+  const showRenameByHeading = (splitMethod === 'style' || splitMethod === 'paragraphs' || splitMethod === 'lines' || splitMethod === 'toc') && (document?.type === 'docx' || document?.type === 'epub' || document?.type === 'md');
   const [folderDragOver, setFolderDragOver] = useState(false);
 
   // Update auto path when output format changes
@@ -87,6 +88,7 @@ export default function ExportPanel() {
       else if (splitMethod === 'pages') params.splitPoints = pdfSplitPoints;
       else if (splitMethod === 'paragraphs') params.splitPoints = epubSplitPoints;
       else if (splitMethod === 'lines') params.splitPoints = mdSplitPoints;
+      else if (splitMethod === 'toc') params.selectedTocIndices = epubTocSplitPoints;
       params.epubTxtAddBlankLine = epubTxtAddBlankLine;
       params.renameByHeading = renameByHeading;
       params.addPrefixNumber = renameByHeading && addPrefixNumber;
@@ -104,7 +106,7 @@ export default function ExportPanel() {
       setStatus('error', 'EXPORT FAILED');
       addToast('error', 'EXPORT FAILED');
     }
-  }, [filePath, splitResult, splitMethod, nParts, marker, selectedStyle, pdfSplitPoints, epubSplitPoints, mdSplitPoints, outputFormat, outputPath, saveSplit, setStatus, addToast, epubTxtAddBlankLine, renameByHeading, addPrefixNumber]);
+  }, [filePath, splitResult, splitMethod, nParts, marker, selectedStyle, pdfSplitPoints, epubSplitPoints, epubTocSplitPoints, mdSplitPoints, outputFormat, outputPath, saveSplit, setStatus, addToast, epubTxtAddBlankLine, renameByHeading, addPrefixNumber]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

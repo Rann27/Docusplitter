@@ -31,7 +31,15 @@ export default function DropZone() {
       }
       
       setOutputPathAuto(buildAutoOutputPath(filePath, outputFormat, result.type));
-      if (result.type === 'pdf') setSplitMethod('pages');
+      if (result.type === 'pdf') {
+        setSplitMethod('pages');
+      } else if (result.type === 'epub' && result.toc && result.toc.length > 0) {
+        setSplitMethod('toc');
+      } else {
+        // The previous document may have left a method this one can't use
+        // (e.g. 'toc' when this EPUB has none, or 'pages' after a PDF).
+        setSplitMethod('n_parts');
+      }
       setStatus('done', 'DOCUMENT LOADED');
       addToast('success', `LOADED: ${result.fileName}`);
     } catch (err: any) {
@@ -113,7 +121,15 @@ export default function DropZone() {
       }
 
       setOutputPathAuto(buildAutoOutputPath(filePath, outputFormat, result.type));
-      if (result.type === 'pdf') setSplitMethod('pages');
+      if (result.type === 'pdf') {
+        setSplitMethod('pages');
+      } else if (result.type === 'epub' && result.toc && result.toc.length > 0) {
+        setSplitMethod('toc');
+      } else {
+        // The previous document may have left a method this one can't use
+        // (e.g. 'toc' when this EPUB has none, or 'pages' after a PDF).
+        setSplitMethod('n_parts');
+      }
       setStatus('done', 'DOCUMENT LOADED');
       addToast('success', `LOADED: ${result.fileName}`);
     } catch {

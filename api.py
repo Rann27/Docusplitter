@@ -89,6 +89,14 @@ class API:
         except Exception as e:
             raise Exception(f"Failed to split document: {str(e)}")
 
+    def split_by_toc(self, file_path: str, selected_toc_indices: list = None) -> Dict[str, Any]:
+        """Split EPUB document by Table of Contents (ToC) chapter entries."""
+        try:
+            result = splitter.split_by_toc(file_path, selected_toc_indices)
+            return self._strip_content(result)
+        except Exception as e:
+            raise Exception(f"Failed to split document: {str(e)}")
+
     def _strip_content(self, result: Dict) -> Dict:
         """Remove non-serializable 'content' field from parts before sending to JS."""
         serializable_parts = []

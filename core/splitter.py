@@ -7,6 +7,7 @@ from core.media_helpers import (
     build_epub_image_map,
     docx_paragraph_to_html,
     extract_epub_blocks,
+    extract_epub_toc,
     inline_epub_images_in_body,
     iter_epub_content_documents,
     parse_markdown_blocks,
@@ -106,6 +107,97 @@ class DocumentSplitter:
         for i, block_group in enumerate(parts_blocks):
             heading_text = next((b['text'] for b in block_group if b['text'].strip()), '')
             result_parts[i]['headingText'] = heading_text.strip()
+
+        return {'parts': result_parts, 'totalParts': len(result_parts)}
+
+    def split_by_toc(self, file_path: str, selected_toc_indices: list = None) -> Dict[str, Any]:
+        """Split EPUB by Table of Contents. selected_toc_indices: 1-based indices of ToC items to split on."""
+        path = Path(file_path)
+        if path.suffix.lower() != '.epub':
+            raise ValueError("Table of Contents splitting is only available for EPUB files")
+
+        from ebooklib import epub
+        book = epub.read_epub(path)
+        image_map = build_epub_image_map(book)
+        blocks = self._extract_epub_blocks(path, image_map)
+        if not blocks:
+            raise ValueError("No content found in EPUB file")
+
+        toc_items = extract_epub_toc(book)
+        if not toc_items:
+            raise ValueError("No Table of Contents found in this EPUB file")
+
+        total_blocks = len(blocks)
+
+        # None means "not specified" -> split on every ToC entry.
+        # An explicit empty list means the user deselected everything -> no split points.
+        if selected_toc_indices is None:
+            active_toc = toc_items
+        else:
+            selected_set = set(int(i) for i in selected_toc_indices)
+            active_toc = [t for t in toc_items if t['index'] in selected_set]
+
+        matched_splits = []
+        for t in active_toc:
+            t_file = t.get('file_name', '')
+            t_anchor = t.get('anchor', '')
+            title = t.get('title', '').strip()
+
+            # A ToC entry with no href (a plain section label) points at no
+            # content of its own, so it cannot start a part.
+            if not t_file:
+                continue
+
+            match_idx = None
+            for b_idx, b in enumerate(blocks):
+                b_file = b.get('file_name', '')
+                if b_file == t_file:
+                    if t_anchor:
+                        if b.get('anchor_id') == t_anchor:
+                            match_idx = b_idx
+                            break
+                    else:
+                        match_idx = b_idx
+                        break
+
+            if match_idx is None:
+                for b_idx, b in enumerate(blocks):
+                    b_file = b.get('file_name', '')
+                    if b_file and (b_file.endswith(t_file) or t_file.endswith(b_file)):
+                        match_idx = b_idx
+                        break
+
+            if match_idx is not None:
+                matched_splits.append((match_idx, title))
+
+        matched_splits.sort(key=lambda x: x[0])
+
+        unique_points = []
+        seen_blocks = set()
+        for b_idx, title in matched_splits:
+            if b_idx not in seen_blocks:
+                seen_blocks.add(b_idx)
+                unique_points.append((b_idx, title))
+
+        # Content before the first split point (cover, title page, front matter)
+        # still has to go somewhere. Give it its own name so it never collides
+        # with the first chapter's title when renaming files by heading.
+        if not unique_points:
+            unique_points = [(0, path.stem)]
+        elif unique_points[0][0] > 0:
+            unique_points.insert(0, (0, 'Cover'))
+
+        parts_blocks = []
+        headings = []
+        for i, (start_b, title) in enumerate(unique_points):
+            end_b = unique_points[i + 1][0] if i + 1 < len(unique_points) else total_blocks
+            if end_b > start_b:
+                parts_blocks.append(blocks[start_b:end_b])
+                headings.append(title)
+
+        result_parts = self._convert_epub_block_parts(parts_blocks, path.name)
+        for i, h in enumerate(headings):
+            result_parts[i]['headingText'] = h
 
         return {'parts': result_parts, 'totalParts': len(result_parts)}
 

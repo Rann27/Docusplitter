@@ -95,6 +95,12 @@ export function usePyWebView() {
     return await api.split_by_lines(filePath, splitIndices);
   }, [waitForApi]);
 
+  const splitByToc = useCallback(async (filePath: string, selectedTocIndices?: number[]) => {
+    const api = await waitForApi();
+    if (!api) throw new Error('API not available');
+    return await api.split_by_toc(filePath, selectedTocIndices);
+  }, [waitForApi]);
+
   const scanStyles = useCallback(async (filePath: string) => {
     const api = await waitForApi();
     if (!api) throw new Error('API not available');
@@ -155,6 +161,7 @@ export function usePyWebView() {
     splitByStyle,
     splitByParagraphs,
     splitByLines,
+    splitByToc,
     scanStyles,
     saveSplit,
     getConfig,
