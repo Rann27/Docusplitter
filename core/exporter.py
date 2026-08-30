@@ -173,7 +173,13 @@ class DocumentExporter:
 
             for image in extract_docx_run_images(run, para.part):
                 image_run = new_para.add_run()
-                self._add_picture_bytes_to_run(image_run, image['bytes'], image.get('mime_type', 'image/png'))
+                try:
+                    self._add_picture_bytes_to_run(
+                        image_run, image['bytes'], image.get('mime_type', 'image/png')
+                    )
+                except (UnrecognizedImageError, ZeroDivisionError, ValueError, OSError):
+                    # One malformed image must not abort the whole export.
+                    image_run.add_text(f"[Image unavailable: {image.get('name', 'image')}]")
 
     def _append_html_to_docx(self, doc: Document, html_fragment: str):
         soup = BeautifulSoup(f'<body>{html_fragment}</body>', 'lxml')
@@ -374,17 +380,23 @@ class DocumentExporter:
 
         try:
             self._add_picture_bytes_to_run(run, image_bytes, mime_type)
-        except UnrecognizedImageError:
+        except (UnrecognizedImageError, ZeroDivisionError, ValueError, OSError):
             self._add_missing_image_placeholder(run, img_tag)
 
     def _add_picture_bytes_to_run(self, run, image_bytes: bytes, mime_type: str):
-        width = self._docx_safe_image_width(image_bytes, mime_type)
-        if width is not None:
-            run.add_picture(BytesIO(image_bytes), width=width)
-        else:
-            run.add_picture(BytesIO(image_bytes), width=Inches(6.0))
+        width, height = self._docx_safe_image_size(image_bytes, mime_type)
 
-    def _docx_safe_image_width(self, image_bytes: bytes, mime_type: str):
+        # Passing BOTH dimensions makes python-docx use them as-is. If either is
+        # omitted it derives the missing one from the image's native size, which
+        # is px / dpi — and images with a 0 dpi header make that raise
+        # ZeroDivisionError.
+        if width is not None and height is not None:
+            run.add_picture(BytesIO(image_bytes), width=width, height=height)
+        else:
+            run.add_picture(BytesIO(image_bytes), width=width or Inches(6.0))
+
+    def _docx_safe_image_size(self, image_bytes: bytes, mime_type: str):
+        """Return an (width, height) pair fitted to the page, or (None, None) if unknown."""
         max_width_in = 6.0
         max_height_in = 8.0
 
@@ -394,18 +406,20 @@ class DocumentExporter:
                 dpi = img.info.get('dpi') or (96, 96)
                 dpi_x = dpi[0] if dpi and dpi[0] else 96
                 dpi_y = dpi[1] if dpi and len(dpi) > 1 and dpi[1] else dpi_x
-        except (UnidentifiedImageError, OSError):
-            return Inches(max_width_in)
+        except (UnidentifiedImageError, OSError, ValueError):
+            return None, None
 
         if pixel_width <= 0 or pixel_height <= 0:
-            return Inches(max_width_in)
+            return None, None
 
         native_width_in = pixel_width / dpi_x
         native_height_in = pixel_height / dpi_y
         scale = min(max_width_in / native_width_in, max_height_in / native_height_in, 1.0)
-        target_width_in = max(0.1, native_width_in * scale)
 
-        return Inches(target_width_in)
+        return (
+            Inches(max(0.1, native_width_in * scale)),
+            Inches(max(0.1, native_height_in * scale)),
+        )
 
     def _extract_image_payload_from_tag(self, img_tag: Tag) -> Optional[Tuple[bytes, str]]:
         src = (
