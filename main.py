@@ -89,7 +89,7 @@ def main():
     
     # Create PyWebView window
     window = webview.create_window(
-        'DOC SPLITTER',
+        'DOCUSPLITTER',
         url,
         js_api=api,
         width=1200,

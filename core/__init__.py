@@ -1,1 +1,1 @@
-# Core modules for Doc Splitter
+# Core modules for DocuSplitter

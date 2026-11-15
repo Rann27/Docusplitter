@@ -27,7 +27,10 @@ Thumbs.db
 
 # Spec & design docs (internal only)
 DESIGN-SPEC.md
-DOCSPLITTER-SPEC.md
+DOCUSPLITTER-SPEC.md
 
 # Pip typo artifacts
 =*
+
+# Sample test documents
+Jinrui 2 - Complete.docx

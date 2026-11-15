@@ -1,5 +1,5 @@
 @echo off
-echo Starting DOC SPLITTER...
+echo Starting DOCUSPLITTER...
 cd /d "%~dp0"
 .venv\Scripts\python.exe main.py
 pause

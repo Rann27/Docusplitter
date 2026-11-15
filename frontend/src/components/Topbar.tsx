@@ -19,7 +19,7 @@ export default function Topbar() {
   return (
     <div className="neo-topbar">
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-        <span className="neo-topbar-logo">DOC SPLITTER</span>
+        <span className="neo-topbar-logo">DOCUSPLITTER</span>
         {docInfo && (
           <span className="neo-badge primary" style={{ color: '#111111' }}>
             {docInfo.type.toUpperCase()}

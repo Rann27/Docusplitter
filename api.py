@@ -9,7 +9,7 @@ from core.exporter import exporter
 
 
 class API:
-    """PyWebView API bindings for Doc Splitter."""
+    """PyWebView API bindings for DocuSplitter."""
     
     def __init__(self):
         self.current_file = None
