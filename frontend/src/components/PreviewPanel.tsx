@@ -28,6 +28,7 @@ export default function PreviewPanel() {
   const docInfo = useAppStore((s) => s.document);
   const splitResult = useAppStore((s) => s.splitResult);
   const pdfSplitPoints = useAppStore((s) => s.pdfSplitPoints);
+  const pdfSplitLabels = useAppStore((s) => s.pdfSplitLabels);
   const togglePdfSplitPoint = useAppStore((s) => s.togglePdfSplitPoint);
   const [selectedPart, setSelectedPart] = useState<number | null>(null);
   const [zoom, setZoom] = useState(100);
@@ -173,9 +174,11 @@ export default function PreviewPanel() {
                   {/* Part label */}
                   <span
                     className="pdf-page-part-label"
-                    style={{ background: PART_LABEL_COLORS[partIdx % 6] }}
+                    style={{ background: PART_LABEL_COLORS[partIdx % 6], maxWidth: '75%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    title={pdfSplitLabels[pageNum]}
                   >
                     PART {partIdx + 1}
+                    {isSplitPoint && pdfSplitLabels[pageNum] ? ` · ${pdfSplitLabels[pageNum]}` : ''}
                   </span>
 
                   {/* Page number */}

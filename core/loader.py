@@ -17,6 +17,7 @@ from core.media_helpers import (
     iter_epub_content_documents,
     parse_markdown_blocks,
 )
+from core.pdf_analysis import analyze_pdf
 
 # Suppress XML parsed as HTML warning for EPUB content
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
@@ -188,8 +189,10 @@ class DocumentLoader:
             b64 = base64.b64encode(img_bytes).decode('ascii')
             pages.append(f"data:image/jpeg;base64,{b64}")
         page_count = len(doc)
+        analysis = analyze_pdf(doc)
         doc.close()
         return {
+            **analysis,
             'type': 'pdf',
             'html': '',
             'styles': [],

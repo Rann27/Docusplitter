@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useAppStore } from '../store/appStore';
 import { usePyWebView } from '../hooks/usePyWebView';
+import PdfSplitPanel from './PdfSplitPanel';
 
 export default function SplitPanel() {
   const {
@@ -11,7 +12,6 @@ export default function SplitPanel() {
     marker,
     selectedStyle,
     scannedStyles,
-    pdfSplitPoints,
     epubSearchQuery,
     epubSplitPoints,
     epubTocSplitPoints,
@@ -22,7 +22,6 @@ export default function SplitPanel() {
     setMarker,
     setSelectedStyle,
     setSplitResult,
-    togglePdfSplitPoint,
     setEpubSearchQuery,
     toggleEpubSplitPoint,
     toggleEpubTocSplitPoint,
@@ -40,28 +39,6 @@ export default function SplitPanel() {
   const isPdf = docInfo?.type === 'pdf';
   const isEpub = docInfo?.type === 'epub';
   const isMd = docInfo?.type === 'md';
-  const [pageInput, setPageInput] = useState('');
-
-  // Auto-compute PDF split result from split points
-  useEffect(() => {
-    if (!isPdf || !docInfo?.pageCount) return;
-    const totalPages = docInfo.pageCount;
-    const normalized = [...pdfSplitPoints].sort((a, b) => a - b);
-    const allStarts = [1, ...normalized];
-    const parts = allStarts.map((start, i) => {
-      const end = i + 1 < allStarts.length ? allStarts[i + 1] - 1 : totalPages;
-      return {
-        index: i + 1,
-        startPage: start,
-        endPage: end,
-        startChar: 0,
-        endChar: 0,
-        html: '',
-        headingText: end > start ? `Pages ${start}-${end}` : `Page ${start}`,
-      };
-    });
-    setSplitResult({ parts, totalParts: parts.length });
-  }, [isPdf, pdfSplitPoints, docInfo?.pageCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live-update split preview for EPUB ToC split (backend call, debounced)
   useEffect(() => {
@@ -170,116 +147,7 @@ export default function SplitPanel() {
     }
   }, [filePath, splitMethod, nParts, marker, selectedStyle, epubTocSplitPoints, epubSplitPoints, mdSplitPoints, splitByToc, splitByParagraphs, splitByLines, splitByN, splitByMarkers, splitByStyle, setSplitResult, setStatus, addToast, updateConfig]);
   // ── PDF Split UI ───────────────────────────────────────────────────────────
-  if (isPdf) {
-    const totalPages = docInfo?.pageCount ?? 0;
-
-    const addPageFromInput = () => {
-      const num = parseInt(pageInput, 10);
-      if (!Number.isFinite(num) || num < 2 || num > totalPages) {
-        addToast('error', `PAGE MUST BE BETWEEN 2 AND ${totalPages}`);
-        return;
-      }
-      togglePdfSplitPoint(num);
-      setPageInput('');
-    };
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div className="neo-h2" style={{ textTransform: 'uppercase' }}>SPLIT METHOD</div>
-
-        {/* Info banner */}
-        <div style={{
-          padding: '10px 12px',
-          background: 'var(--color-surface-2)',
-          border: '2.5px solid var(--color-border)',
-          fontSize: '11px',
-          textTransform: 'uppercase',
-          fontWeight: 700,
-          color: 'var(--color-text-muted)',
-          lineHeight: 1.6,
-        }}>
-          KLIK HALAMAN DI PREVIEW ATAU KETIK NOMOR DI BAWAH.
-          SETIAP HALAMAN YANG DITANDAI MEMULAI PART BARU.
-        </div>
-
-        {/* Input nomor halaman */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <label className="neo-caption">TAMBAH SPLIT POINT</label>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <input
-              type="number"
-              className="neo-input"
-              style={{ flex: 1 }}
-              placeholder={`2 – ${totalPages}`}
-              min={2}
-              max={totalPages}
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') addPageFromInput(); }}
-            />
-            <button
-              className="neo-button small"
-              onClick={addPageFromInput}
-              style={{ whiteSpace: 'nowrap', padding: '0 12px' }}
-            >
-              + ADD
-            </button>
-          </div>
-          <div style={{ fontSize: '10px', color: 'var(--color-text-subtle)', textTransform: 'uppercase' }}>
-            TEKAN ENTER ATAU KLIK ADD
-          </div>
-        </div>
-
-        {/* Daftar split points */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <label className="neo-caption">
-            SPLIT POINTS ({pdfSplitPoints.length})
-          </label>
-          {pdfSplitPoints.length === 0 ? (
-            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', padding: '4px 0' }}>
-              BELUM ADA — DOKUMEN JADI 1 PART
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              {pdfSplitPoints.map((page) => (
-                <div
-                  key={page}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '6px 10px',
-                    background: 'var(--color-surface-2)',
-                    border: '2.5px solid var(--color-border)',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  <span>HALAMAN {page}</span>
-                  <button
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: 'var(--color-red)',
-                      fontWeight: 900,
-                      fontSize: '14px',
-                      lineHeight: 1,
-                      padding: '0 4px',
-                    }}
-                    onClick={() => togglePdfSplitPoint(page)}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
+  if (isPdf) return <PdfSplitPanel />;
 
   // ── EPUB ToC Split UI ───────────────────────────────────────────────────────
   if (isEpub && splitMethod === 'toc') {

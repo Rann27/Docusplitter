@@ -14,6 +14,7 @@ export default function ExportPanel() {
     marker,
     selectedStyle,
     pdfSplitPoints,
+    pdfSplitLabels,
     epubSplitPoints,
     epubTocSplitPoints,
     mdSplitPoints,
@@ -37,7 +38,8 @@ export default function ExportPanel() {
   const { saveSplit, openFolderDialog, updateConfig } = usePyWebView();
   const isLoading = status === 'loading' || status === 'splitting' || status === 'saving';
   const isEpubToTxt = document?.type === 'epub' && outputFormat === 'txt';
-  const showRenameByHeading = (splitMethod === 'style' || splitMethod === 'paragraphs' || splitMethod === 'lines' || splitMethod === 'toc') && (document?.type === 'docx' || document?.type === 'epub' || document?.type === 'md');
+  const hasPdfHeadingLabels = splitMethod === 'pages' && document?.type === 'pdf' && Object.keys(pdfSplitLabels).length > 0;
+  const showRenameByHeading = hasPdfHeadingLabels || ((splitMethod === 'style' || splitMethod === 'paragraphs' || splitMethod === 'lines' || splitMethod === 'toc') && (document?.type === 'docx' || document?.type === 'epub' || document?.type === 'md'));
   const [folderDragOver, setFolderDragOver] = useState(false);
 
   // Update auto path when output format changes
@@ -85,7 +87,13 @@ export default function ExportPanel() {
       if (splitMethod === 'n_parts') params.n = nParts;
       else if (splitMethod === 'markers') params.marker = marker;
       else if (splitMethod === 'style') params.style = selectedStyle;
-      else if (splitMethod === 'pages') params.splitPoints = pdfSplitPoints;
+      else if (splitMethod === 'pages') {
+        params.splitPoints = pdfSplitPoints;
+        // Part names (from headings or search hits) are decided in the frontend.
+        params.splitLabels = Object.fromEntries(
+          splitResult.parts.map((part) => [part.startPage, part.headingText || '']),
+        );
+      }
       else if (splitMethod === 'paragraphs') params.splitPoints = epubSplitPoints;
       else if (splitMethod === 'lines') params.splitPoints = mdSplitPoints;
       else if (splitMethod === 'toc') params.selectedTocIndices = epubTocSplitPoints;

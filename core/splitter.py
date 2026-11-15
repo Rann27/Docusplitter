@@ -53,8 +53,9 @@ class DocumentSplitter:
         else:
             raise ValueError(f"Unsupported file format: {ext}")
     
-    def split_by_pages(self, file_path: str, split_points: list) -> Dict[str, Any]:
-        """Split PDF by page split points. split_points: 1-based page numbers that start a new part."""
+    def split_by_pages(self, file_path: str, split_points: list, labels: Dict = None) -> Dict[str, Any]:
+        """Split PDF by page split points. split_points: 1-based page numbers that start a new part.
+        labels: optional {start page: part name}, e.g. the heading a part was split on."""
         from pypdf import PdfReader
         path = Path(file_path)
         reader = PdfReader(str(path))
@@ -63,10 +64,13 @@ class DocumentSplitter:
         normalized = sorted(set(int(p) for p in split_points if 2 <= int(p) <= total_pages))
         all_starts = [1] + normalized
 
+        # JSON from the frontend turns the page keys into strings.
+        labels = {int(k): str(v).strip() for k, v in (labels or {}).items() if str(v).strip()}
+
         parts = []
         for i, start in enumerate(all_starts):
             end = all_starts[i + 1] - 1 if i + 1 < len(all_starts) else total_pages
-            label = f'Pages {start}-{end}' if end > start else f'Page {start}'
+            label = labels.get(start) or (f'Pages {start}-{end}' if end > start else f'Page {start}')
             parts.append({
                 'index': i + 1,
                 'startPage': start,

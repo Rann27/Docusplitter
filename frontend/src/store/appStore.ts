@@ -3,6 +3,8 @@ import { create } from 'zustand';
 export type SplitMethod = 'n_parts' | 'markers' | 'style' | 'pages' | 'paragraphs' | 'lines' | 'toc';
 export type StatusState = 'idle' | 'loading' | 'splitting' | 'saving' | 'done' | 'error';
 export type ToastType = 'success' | 'error' | 'info';
+export type PdfSplitMode = 'pages' | 'search' | 'headings';
+export type PdfHeadingSource = 'outline' | 'detected';
 
 export interface Toast {
   id: string;
@@ -19,6 +21,13 @@ export interface TocItem {
   level: number;
 }
 
+export interface PdfHeading {
+  index: number;
+  page: number;
+  text: string;
+  level: number;
+}
+
 export interface DocumentInfo {
   type: string;
   html: string;
@@ -32,6 +41,11 @@ export interface DocumentInfo {
   paragraphs?: { index: number; text: string }[];
   lines?: { index: number; text: string }[];
   toc?: TocItem[];
+  // PDF only
+  pageTexts?: { page: number; text: string }[];
+  hasTextLayer?: boolean;
+  outline?: PdfHeading[];
+  headings?: PdfHeading[];
 }
 
 export interface SplitPart {
@@ -62,6 +76,11 @@ export interface AppState {
   scannedStyles: string[];
   splitResult: SplitResult | null;
   pdfSplitPoints: number[];
+  // Part name per split page, set when the point came from a heading or search hit.
+  pdfSplitLabels: Record<number, string>;
+  pdfSplitMode: PdfSplitMode;
+  pdfSearchQuery: string;
+  pdfHeadingSource: PdfHeadingSource;
   epubSearchQuery: string;
   epubSplitPoints: number[];
   epubTocSplitPoints: number[];
@@ -95,7 +114,12 @@ export interface AppState {
   setScannedStyles: (styles: string[]) => void;
   setSplitResult: (result: SplitResult | null) => void;
   setPdfSplitPoints: (points: number[]) => void;
-  togglePdfSplitPoint: (page: number) => void;
+  togglePdfSplitPoint: (page: number, label?: string) => void;
+  addPdfSplitPoints: (points: { page: number; label: string }[]) => void;
+  clearPdfSplitPoints: () => void;
+  setPdfSplitMode: (mode: PdfSplitMode) => void;
+  setPdfSearchQuery: (query: string) => void;
+  setPdfHeadingSource: (source: PdfHeadingSource) => void;
   setEpubSearchQuery: (query: string) => void;
   setEpubSplitPoints: (points: number[]) => void;
   toggleEpubSplitPoint: (index: number) => void;
@@ -137,6 +161,10 @@ export const useAppStore = create<AppState>((set) => ({
   scannedStyles: [],
   splitResult: null,
   pdfSplitPoints: [],
+  pdfSplitLabels: {},
+  pdfSplitMode: 'pages',
+  pdfSearchQuery: '',
+  pdfHeadingSource: 'detected',
   epubSearchQuery: '',
   epubSplitPoints: [],
   epubTocSplitPoints: [],
@@ -165,6 +193,8 @@ export const useAppStore = create<AppState>((set) => ({
   setDocument: (doc) => set({
     document: doc,
     epubTocSplitPoints: doc?.toc ? doc.toc.map((t) => t.index) : [],
+    // The author's bookmarks beat guessed headings when the PDF has them.
+    pdfHeadingSource: doc?.outline && doc.outline.length > 0 ? 'outline' : 'detected',
   }),
   setSplitMethod: (method) => set({ splitMethod: method }),
   setNParts: (n) => set({ nParts: n }),
@@ -172,14 +202,40 @@ export const useAppStore = create<AppState>((set) => ({
   setSelectedStyle: (style) => set({ selectedStyle: style }),
   setScannedStyles: (styles) => set({ scannedStyles: styles }),
   setSplitResult: (result) => set({ splitResult: result }),
-  setPdfSplitPoints: (points) => set({ pdfSplitPoints: [...points].sort((a, b) => a - b) }),
-  togglePdfSplitPoint: (page) => set((state) => {
+  setPdfSplitPoints: (points) => set({ pdfSplitPoints: [...points].sort((a, b) => a - b), pdfSplitLabels: {} }),
+  togglePdfSplitPoint: (page, label) => set((state) => {
     const exists = state.pdfSplitPoints.includes(page);
-    const next = exists
-      ? state.pdfSplitPoints.filter((p) => p !== page)
-      : [...state.pdfSplitPoints, page].sort((a, b) => a - b);
-    return { pdfSplitPoints: next };
+    const labels = { ...state.pdfSplitLabels };
+    // Picking a different heading on a page that is already a split point
+    // renames that part instead of removing the split.
+    if (exists && label && labels[page] !== label) {
+      labels[page] = label;
+      return { pdfSplitLabels: labels };
+    }
+    if (exists) {
+      delete labels[page];
+      return { pdfSplitPoints: state.pdfSplitPoints.filter((p) => p !== page), pdfSplitLabels: labels };
+    }
+    if (label) labels[page] = label;
+    return {
+      pdfSplitPoints: [...state.pdfSplitPoints, page].sort((a, b) => a - b),
+      pdfSplitLabels: labels,
+    };
   }),
+  addPdfSplitPoints: (points) => set((state) => {
+    const pages = new Set(state.pdfSplitPoints);
+    const labels = { ...state.pdfSplitLabels };
+    points.forEach(({ page, label }) => {
+      if (page < 2 || pages.has(page)) return;
+      pages.add(page);
+      if (label) labels[page] = label;
+    });
+    return { pdfSplitPoints: Array.from(pages).sort((a, b) => a - b), pdfSplitLabels: labels };
+  }),
+  clearPdfSplitPoints: () => set({ pdfSplitPoints: [], pdfSplitLabels: {} }),
+  setPdfSplitMode: (mode) => set({ pdfSplitMode: mode }),
+  setPdfSearchQuery: (query) => set({ pdfSearchQuery: query }),
+  setPdfHeadingSource: (source) => set({ pdfHeadingSource: source }),
   setEpubSearchQuery: (query) => set({ epubSearchQuery: query }),
   setEpubSplitPoints: (points) => set({ epubSplitPoints: [...points].sort((a, b) => a - b) }),
   toggleEpubSplitPoint: (index) => set((state) => {
@@ -249,6 +305,10 @@ export const useAppStore = create<AppState>((set) => ({
     scannedStyles: [],
     selectedStyle: '',
     pdfSplitPoints: [],
+    pdfSplitLabels: {},
+    pdfSplitMode: 'pages',
+    pdfSearchQuery: '',
+    pdfHeadingSource: 'detected',
     epubSearchQuery: '',
     epubSplitPoints: [],
     epubTocSplitPoints: [],
